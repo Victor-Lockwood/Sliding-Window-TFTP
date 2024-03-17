@@ -1,5 +1,6 @@
 package Shared;
 
+import javax.swing.undo.AbstractUndoableEdit;
 import java.nio.ByteBuffer;
 
 /**
@@ -21,51 +22,199 @@ public class TFTPPacketry {
 
         public final String mode = "octet";
 
-        public ReadWritePacket(byte[] opcode, String filename) {
+        public final String option1 = "key";
+
+        public long keyHalf;
+
+        public ReadWritePacket(){}
+
+        public ReadWritePacket(byte[] opcode, String filename, long keyHalf) {
             this.opcode = opcode;
             this.filename = filename;
+            this.keyHalf = keyHalf;
         }
 
-        public byte[] packetToBytes() {
-            byte[] filenameBytes = filename.getBytes();
-            byte[] modeBytes = mode.getBytes();
+        public ByteBuffer packetToBytes() {
+            byte[] filenameBytes = this.filename.getBytes();
+            byte[] modeBytes = this.mode.getBytes();
+            byte[] option1Bytes = this.option1.getBytes();
 
-            //The +2 is for the terminators
-            int packetLength = opcode.length + filenameBytes.length + modeBytes.length + 2;
+            //The +4 is for the terminators
+            int packetLength = opcode.length + filenameBytes.length + modeBytes.length + option1Bytes.length + Long.BYTES + 4;
 
-            byte[] packet = new byte[packetLength];
+            ByteBuffer buffer = ByteBuffer.allocate(packetLength);
 
-            int cursor = 0;
+            buffer.put(opcode);
+            buffer.put(filenameBytes);
+            buffer.put(terminator);
+            buffer.put(modeBytes);
+            buffer.put(terminator);
+            buffer.put(option1Bytes);
+            buffer.put(terminator);
+            buffer.putLong(keyHalf);
+            buffer.put(terminator);
+            buffer.flip();
 
-            System.arraycopy(opcode, 0, packet, cursor, opcode.length);
-            cursor = opcode.length;
+            return buffer;
+        }
 
-            System.arraycopy(filenameBytes, 0, packet, cursor, filenameBytes.length);
-            cursor += filenameBytes.length;
+        public static ReadWritePacket bytesToPacket(ByteBuffer buffer) {
 
-            packet[cursor] = terminator;
-            cursor++;
+            ReadWritePacket packet = new ReadWritePacket();
+            byte[] bytes = buffer.array();
 
-            System.arraycopy(modeBytes, 0, packet, cursor, modeBytes.length);
-            cursor += modeBytes.length;
+            packet.opcode = new byte[]{bytes[0], bytes[1]};
 
-            packet[cursor] = terminator;
+            int cursor = 2;
+
+            String[] names = new String[3];
+
+            //Get the filename and the other strings out
+            //I really only need the filename, but at least this way I have the cursor set for the keyhalf position
+            for(int j = 0; j < 3; j++) {
+                StringBuilder stringBuilder = new StringBuilder();
+
+                for(int i = cursor; i < bytes.length; i++) {
+
+                    if(bytes[i] == packet.terminator) {
+                        cursor = i+1;
+                        names[j] = stringBuilder.toString();
+                        break;
+                    }
+
+                    byte[] charSeq = new byte[]{bytes[i]};
+                    stringBuilder.append(new String(charSeq));
+                }
+            }
+
+            packet.filename = names[0];
+            packet.keyHalf = buffer.getLong(cursor);
 
             return packet;
         }
     }
 
+    /**
+     * Data packet.  Associated opcode is 0x3.
+     */
+    public static class DataPacket {
+        public final byte[] opcode = Codes.OPCODE_DATA;
+
+        /**
+         * This field should be 2 bytes.
+         */
+        public byte[] blockNumber;
+
+        public byte[] data;
+
+        public DataPacket(){}
+
+        public DataPacket(byte[] blockNumber, byte[] data) {
+            this.blockNumber = blockNumber;
+            this.data = data;
+        }
+
+        public ByteBuffer packetToBytes() {
+            ByteBuffer buffer = ByteBuffer.allocate(this.opcode.length + this.blockNumber.length + this.data.length);
+            buffer.put(this.opcode);
+            buffer.put(this.blockNumber);
+            buffer.put(this.data);
+            buffer.flip();
+
+            return buffer;
+        }
+
+        /**
+         * Convert bytes in a buffer to a DataPacket.
+         * @param buffer The ByteBuffer containing our data.
+         * @return A filled DataPacket
+         */
+        public static DataPacket bytesToPacket(ByteBuffer buffer) {
+            DataPacket packet = new DataPacket();
+            byte[] bytes = buffer.array();
+
+            packet.blockNumber = new byte[]{bytes[2], bytes[3]};
+            packet.data = new byte[2];
+
+            buffer.position(4);
+            buffer.get(packet.data);
+
+            return packet;
+        }
+    }
+
+    /**
+     * ACK packet.  ACK packets that aren't duplicate ACKs and any for termination are acknowledged
+     * except in the event of a timeout.
+     * <p>
+     * Data packets acknowledge RRQ and ACK packets.
+     * ACK packets acknowledge WRQ (blockNumber = 0) and Data packets (blockNumber echoed).
+     */
+    public static class AckPacket {
+        public final byte[] opcode = Codes.OPCODE_ACK;
+
+        /**
+         * Echoes the block number of the data packet being acknowledged.
+         */
+        public byte[] blockNumber;
+
+        public AckPacket(byte[] blockNumber) { this.blockNumber = blockNumber; }
+
+        public byte[] packetToBytes() {
+            ByteBuffer buffer = ByteBuffer.allocate(opcode.length + blockNumber.length);
+            buffer.put(opcode);
+            buffer.put(blockNumber);
+            buffer.flip();
+
+            return buffer.array();
+        }
+    }
+
+    public static class ErrorPacket {
+        public final byte[] opcode = Codes.OPCODE_ERROR;
+
+        public byte[] errorCode;
+
+        public String errorMessage;
+
+        public final byte terminator = 0x0;
+
+        public ErrorPacket(byte[] errorCode, String errorMessage) {
+            this.errorCode = errorCode;
+            this.errorMessage = errorMessage;
+        }
+
+        public ByteBuffer packetToBytes() {
+            byte[] errorMessageBytes = this.errorMessage.getBytes();
+
+            //The +1 is for the terminator
+            int packetLength = this.opcode.length + this.errorCode.length + errorMessageBytes.length + 1;
+
+            ByteBuffer buffer = ByteBuffer.allocate(packetLength);
+            buffer.put(this.opcode);
+            buffer.put(this.errorCode);
+            buffer.put(errorMessageBytes);
+            buffer.put(terminator);
+            buffer.flip();
+
+            return buffer;
+        }
+
+
+    }
+
 
     //TODO: Get rid of this when you're done testing stuff.
     public static void main(String[] args) {
-        byte[] opcode = Codes.OPCODE_ACK;
 
-        ByteBuffer buffer = ByteBuffer.allocate(opcode.length);
-        buffer.put(opcode);
-        buffer.flip();
+//        ReadWritePacket packet = new ReadWritePacket(Codes.OPCODE_RRQ, "homestar.jpg", 100);
+//        ByteBuffer buffer = packet.packetToBytes();
+//
+//        ReadWritePacket returnedPacket = ReadWritePacket.bytesToPacket(buffer);
 
-        ReadWritePacket packet = new ReadWritePacket(Codes.OPCODE_RRQ, "homestar.jpg");
-        byte[] packetBytes = packet.packetToBytes();
+        DataPacket packet = new DataPacket(new byte[]{(byte) 0x0, (byte) 0x1}, new byte[]{(byte) 0x8, (byte) 0x9, (byte) 0x10});
+        ByteBuffer buffer = packet.packetToBytes();
+        DataPacket returnedPacket = DataPacket.bytesToPacket(buffer);
 
         System.out.println("[[FREE KR0MER!!]]");
     }

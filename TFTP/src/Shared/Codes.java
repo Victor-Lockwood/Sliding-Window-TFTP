@@ -2,6 +2,8 @@ package Shared;
 
 /**
  * Opcodes and error codes.  Each is a 2-byte byte array containing the code.
+ *
+ * Options will be required for drop simulation and key exchange.
  */
 public class Codes {
 
@@ -31,6 +33,11 @@ public class Codes {
      * Opcode designating an error packet.
      */
     final static byte[] OPCODE_ERROR = {0x0, 0x5};
+
+    /**
+     * Opcode designating an acknowledgement of selected options.
+     */
+    final static byte[] OPCODE_OACK = {0x0, 0x6};
 
 
     // *** ERROR CODES ***
@@ -74,4 +81,9 @@ public class Codes {
      * No such user.
      */
     final static byte[] ERROR_CODE_NO_USER = {0x0, 0x7};
+
+    /**
+     * Transfer should be terminated due to option negotiation.
+     */
+    final static byte[] ERROR_CODE_OPTION = {0x0, 0x8};
 }
