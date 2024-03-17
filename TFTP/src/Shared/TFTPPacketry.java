@@ -1,6 +1,7 @@
 package Shared;
 
 import javax.swing.undo.AbstractUndoableEdit;
+import java.nio.Buffer;
 import java.nio.ByteBuffer;
 
 /**
@@ -158,15 +159,29 @@ public class TFTPPacketry {
          */
         public byte[] blockNumber;
 
+        public AckPacket() {}
+
         public AckPacket(byte[] blockNumber) { this.blockNumber = blockNumber; }
 
-        public byte[] packetToBytes() {
+        public ByteBuffer packetToBytes() {
             ByteBuffer buffer = ByteBuffer.allocate(opcode.length + blockNumber.length);
             buffer.put(opcode);
             buffer.put(blockNumber);
             buffer.flip();
 
-            return buffer.array();
+            return buffer;
+        }
+
+
+        public static AckPacket bytesToPacket(ByteBuffer buffer) {
+            //Well at least this one is short.
+            AckPacket ackPacket = new AckPacket();
+
+            buffer.position(2);
+            ackPacket.blockNumber = new byte[2];
+            buffer.get(ackPacket.blockNumber);
+
+            return ackPacket;
         }
     }
 
@@ -178,6 +193,8 @@ public class TFTPPacketry {
         public String errorMessage;
 
         public final byte terminator = 0x0;
+
+        public ErrorPacket() {}
 
         public ErrorPacket(byte[] errorCode, String errorMessage) {
             this.errorCode = errorCode;
@@ -200,6 +217,31 @@ public class TFTPPacketry {
             return buffer;
         }
 
+        public static ErrorPacket bytesToPacket(ByteBuffer buffer) {
+            ErrorPacket packet = new ErrorPacket();
+
+            packet.errorCode = new byte[2];
+            buffer.position(2);
+            buffer.get(packet.errorCode, 0, 2);
+
+            int cursor = 4;
+
+            StringBuilder stringBuilder = new StringBuilder();
+
+            for(int i = cursor; i < buffer.array().length; i++) {
+
+                if(buffer.array()[i] == packet.terminator) {
+                    cursor = i+1;
+                    packet.errorMessage = stringBuilder.toString();
+                    break;
+                }
+
+                byte[] charSeq = new byte[]{buffer.array()[i]};
+                stringBuilder.append(new String(charSeq));
+            }
+
+            return packet;
+        }
 
     }
 
@@ -212,9 +254,12 @@ public class TFTPPacketry {
 //
 //        ReadWritePacket returnedPacket = ReadWritePacket.bytesToPacket(buffer);
 
-        DataPacket packet = new DataPacket(new byte[]{(byte) 0x0, (byte) 0x1}, new byte[]{(byte) 0x8, (byte) 0x9, (byte) 0x10});
+//        byte[] conversion = Codes.intToTwoBytes(15);
+//        int num = Codes.twoBytesToInt(conversion);
+
+        ErrorPacket packet = new ErrorPacket(Codes.ERROR_CODE_ACCESS_VIO, "Test message");
         ByteBuffer buffer = packet.packetToBytes();
-        DataPacket returnedPacket = DataPacket.bytesToPacket(buffer);
+        ErrorPacket returned = ErrorPacket.bytesToPacket(buffer);
 
         System.out.println("[[FREE KR0MER!!]]");
     }
