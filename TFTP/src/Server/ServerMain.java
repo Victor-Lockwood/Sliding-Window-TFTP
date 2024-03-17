@@ -23,6 +23,8 @@ public class ServerMain {
 
             ByteBuffer buffer = ByteBuffer.allocate(Long.BYTES);
             SocketAddress remote = server.receive(buffer);
+            System.out.println("Received connection on: " + iAdd);
+
             buffer.flip();
 
             long receivedKeyHalf = buffer.getLong();
