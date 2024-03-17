@@ -1,4 +1,6 @@
 package Client;
+import Shared.XorHandler;
+
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.ByteBuffer;
@@ -19,12 +21,21 @@ public class ClientMain {
 
             client.bind(null);
 
-            long thingToSend = 100;
+            long initialKeyHalf = XorHandler.setInitialClientKeyHalf();
+
             ByteBuffer buffer = ByteBuffer.allocate(Long.BYTES);
-            buffer.putLong(thingToSend);
+            buffer.putLong(initialKeyHalf);
             buffer.flip();
 
             client.send(buffer, serverAddress);
+            buffer = ByteBuffer.allocate(Long.BYTES);
+            client.receive(buffer);
+            buffer.flip();
+
+            long receivedHalf = buffer.getLong();
+            long generatedKey = XorHandler.initializeXorKey(receivedHalf);
+
+            System.out.println("Generated key: " + generatedKey);
 
         } catch (IOException e) {
             System.err.println("Couldn't get I/O for connection.");

@@ -1,0 +1,51 @@
+package Shared;
+
+import java.util.concurrent.ThreadLocalRandom;
+
+public class XorHandler {
+
+    private static long Key = -1;
+
+    private static long MyInitialKeyHalf = -1;
+
+    /**
+     * Get the current value of this side's initial half of the key.
+     * @return Value of this side's initial half of the key.  Value is -1 if uninitialized.
+     */
+    public static long getInitialKeyHalf() { return MyInitialKeyHalf; }
+
+    /**
+     * Get the shared key.
+     * @return Value of the current key.  Value is -1 if uninitialized.
+     */
+    public static long getKey() { return Key; }
+
+    /**
+     * Set this side's initial key half to a random long value.
+     * @return Generated key half.
+     */
+    public static long setInitialClientKeyHalf() {
+        MyInitialKeyHalf = ThreadLocalRandom.current().nextLong();
+        return MyInitialKeyHalf;
+    }
+
+    /**
+     * Set the initial shared key to the two halves XORed.
+     * @param receivedKey Key half from the other side.
+     * @return The generated key.
+     */
+    public static long initializeXorKey(long receivedKey) {
+        Key = receivedKey ^ MyInitialKeyHalf;
+        return Key;
+    }
+
+
+    /**
+     * XOR shift the key to generate a new one.  Yoinked from my project 1 code.
+     */
+    private static void xorShift() {
+        Key ^=  Key << 13;
+        Key ^= Key >>> 7;
+        Key ^= Key << 17;
+    }
+}
