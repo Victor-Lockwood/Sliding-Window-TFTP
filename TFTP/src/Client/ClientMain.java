@@ -3,22 +3,33 @@ import Shared.Codes;
 import Shared.TFTPPacketry;
 import Shared.XorHandler;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.Selector;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class ClientMain {
 
     public static String Host = "127.0.0.1";
     public static int Port = 26900;
 
-    public static int MAX_PACKET_SIZE = 512;
+    public static int MAX_DATA_SIZE = 512;
+    public static int MAX_PACKET_SIZE = MAX_DATA_SIZE + 4;
+
+    public static ConcurrentHashMap<Integer, byte[]> blockByteMap;
+
 
     public static void main(String[] args) {
+        blockByteMap = new ConcurrentHashMap<>();
+
         try {
             DatagramChannel client = DatagramChannel.open();
             InetSocketAddress serverAddress = new InetSocketAddress(Host, Port);
@@ -29,20 +40,65 @@ public class ClientMain {
             long initialKeyHalf = XorHandler.setInitialClientKeyHalf();
             System.out.println("Initial key half: " + initialKeyHalf);
 
+            //Create, package and send ORRQ
             TFTPPacketry.ReadWritePacket readRequest = new TFTPPacketry.ReadWritePacket(Codes.OPCODE_RRQ, "homestar.jpg", initialKeyHalf);
-
 
             ByteBuffer buffer = readRequest.packetToBytes();
 
             client.send(buffer, serverAddress);
+
+            //Get the OACK
             buffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
             client.receive(buffer);
 
+            byte[] opcode = TFTPPacketry.getOpcode(buffer);
+            if(!Arrays.equals(Codes.OPCODE_OACK, opcode)) {
+                System.out.println("Did not get OACK.");
+                System.exit(1);
+            }
+
+            //Convert OACK bytes to usable structure, extract the key half and generate the initial key
             TFTPPacketry.OAckPacket oack = TFTPPacketry.OAckPacket.bytesToPacket(buffer);
             long generatedKey = XorHandler.initializeXorKey(oack.keyHalf);
 
             System.out.println("Received key half: " + oack.keyHalf);
             System.out.println("Generated key: " + generatedKey);
+            System.out.println("Saved key: " + XorHandler.getKey());
+
+            //Send ACK
+            TFTPPacketry.AckPacket ack = new TFTPPacketry.AckPacket(Codes.intToTwoBytes(0));
+            buffer = ack.packetToBytes();
+            client.send(buffer, serverAddress);
+
+            boolean finished = false;
+
+            while(!finished) {
+                ByteBuffer dataBuffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
+                client.receive(dataBuffer);
+                dataBuffer.flip();
+
+                TFTPPacketry.DataPacket dataPacket = TFTPPacketry.DataPacket.bytesToPacket(dataBuffer);
+                int blockNumber = Codes.twoBytesToInt(dataPacket.blockNumber);
+                System.out.println("Received block number " + blockNumber);
+                blockByteMap.put(blockNumber, dataPacket.data);
+
+                if(dataPacket.data.length < MAX_DATA_SIZE) finished = true;
+
+                TFTPPacketry.AckPacket dataAck = new TFTPPacketry.AckPacket(dataPacket.blockNumber);
+                ByteBuffer dataAckBuffer = dataAck.packetToBytes();
+                client.send(dataAckBuffer, serverAddress);
+            }
+
+            File receivedFile = new File("/tmp/homestarreceived.jpg");
+            receivedFile.createNewFile();
+
+            for(int i = 1; i <= blockByteMap.size(); i++) {
+                try(FileOutputStream outputStream = new FileOutputStream(receivedFile, true)) {
+                    outputStream.write(blockByteMap.get(i));
+                }
+            }
+
+            System.out.println("Finished.");
 
         } catch (IOException e) {
             System.err.println("Couldn't get I/O for connection.");

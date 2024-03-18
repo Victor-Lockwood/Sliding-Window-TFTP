@@ -3,6 +3,7 @@ package Shared;
 import javax.swing.undo.AbstractUndoableEdit;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 
 /**
  * Specs for TFTP packet structure: https://datatracker.ietf.org/doc/html/rfc1350
@@ -133,11 +134,13 @@ public class TFTPPacketry {
         public static DataPacket bytesToPacket(ByteBuffer buffer) {
             DataPacket packet = new DataPacket();
             byte[] bytes = buffer.array();
+            packet.blockNumber = new byte[2];
 
-            packet.blockNumber = new byte[]{bytes[2], bytes[3]};
-            packet.data = new byte[2];
+            buffer.position(2);
+            buffer.get(packet.blockNumber);
 
-            buffer.position(4);
+            packet.data = new byte[(buffer.limit() - buffer.position())];
+
             buffer.get(packet.data);
 
             return packet;
@@ -299,6 +302,12 @@ public class TFTPPacketry {
 
     }
 
+    public static byte[] getOpcode(ByteBuffer buffer) {
+        byte[] bytes = buffer.array();
+
+        return new byte[]{bytes[0], bytes[1]};
+    }
+
 
     //TODO: Get rid of this when you're done testing stuff.
 //    public static void main(String[] args) {
@@ -311,9 +320,11 @@ public class TFTPPacketry {
 ////        byte[] conversion = Codes.intToTwoBytes(15);
 ////        int num = Codes.twoBytesToInt(conversion);
 //
-//        OAckPacket packet = new OAckPacket(100);
-//        ByteBuffer buffer = packet.packetToBytes();
-//        OAckPacket returned = OAckPacket.bytesToPacket(buffer);
+//        DataPacket packet = new DataPacket(Codes.intToTwoBytes(100), new byte[]{(byte) 0x0, (byte) 0x1, (byte) 0x2});
+//        ByteBuffer buffer = ByteBuffer.allocate(512);
+//        buffer.put(packet.packetToBytes());
+//        buffer.flip();
+//        DataPacket returned = DataPacket.bytesToPacket(buffer);
 //
 //        System.out.println("[[FREE KR0MER!!]]");
 //    }
