@@ -1,5 +1,6 @@
 package Server;
 
+import Shared.TFTPPacketry;
 import Shared.XorHandler;
 
 import java.io.IOException;
@@ -12,6 +13,8 @@ public class ServerMain {
     public static String Host = "127.0.0.1";
     public static int Port = 26900;
 
+    public static int MAX_PACKET_SIZE = 512;
+
     public static void main(String[] args) {
         try {
             DatagramChannel server = DatagramChannel.open();
@@ -21,19 +24,21 @@ public class ServerMain {
 
             long initialKeyHalf = XorHandler.setInitialClientKeyHalf();
 
-            ByteBuffer buffer = ByteBuffer.allocate(Long.BYTES);
+            ByteBuffer buffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
             SocketAddress remote = server.receive(buffer);
+
             System.out.println("Received connection on: " + iAdd);
 
             buffer.flip();
 
-            long receivedKeyHalf = buffer.getLong();
+            TFTPPacketry.ReadWritePacket receivedPacket = TFTPPacketry.ReadWritePacket.bytesToPacket(buffer);
+
+            long receivedKeyHalf = receivedPacket.keyHalf;
 
             System.out.println("Received key half: " + receivedKeyHalf);
 
-            buffer = ByteBuffer.allocate(Long.BYTES);
-            buffer.putLong(initialKeyHalf);
-            buffer.flip();
+            TFTPPacketry.OAckPacket oackPacket = new TFTPPacketry.OAckPacket(initialKeyHalf);
+            buffer = oackPacket.packetToBytes();
 
             server.send(buffer, remote);
 

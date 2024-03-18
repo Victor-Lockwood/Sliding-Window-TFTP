@@ -185,6 +185,60 @@ public class TFTPPacketry {
         }
     }
 
+    public static class OAckPacket {
+
+        public final byte[] opcode = Codes.OPCODE_OACK;
+
+        public final byte terminator = 0x0;
+
+        public final String option1 = "key";
+
+        public long keyHalf;
+
+        public OAckPacket() {}
+
+        public OAckPacket(long keyHalf) { this.keyHalf = keyHalf; }
+
+        public ByteBuffer packetToBytes() {
+            byte[] option1Bytes = this.option1.getBytes();
+
+            //2 terminators for acking 1 option
+            int packetLength = this.opcode.length + option1Bytes.length + Long.BYTES + 2;
+
+            ByteBuffer buffer = ByteBuffer.allocate(packetLength);
+
+            buffer.put(this.opcode);
+            buffer.put(option1Bytes);
+            buffer.put(this.terminator);
+            buffer.putLong(this.keyHalf);
+            buffer.put(this.terminator);
+            buffer.flip();
+
+            return buffer;
+        }
+
+        public static OAckPacket bytesToPacket(ByteBuffer buffer) {
+            OAckPacket packet = new OAckPacket();
+
+            byte[] bytes = buffer.array();
+
+            //Don't need to pull out the opcode
+            int cursor = 2;
+
+            //Set the cursor
+            for(int i = cursor; i < bytes.length; i++) {
+                if(bytes[i] == packet.terminator) {
+                    cursor = i+1;
+                    break;
+                }
+            }
+
+            packet.keyHalf = buffer.getLong(cursor);
+
+            return packet;
+        }
+    }
+
     public static class ErrorPacket {
         public final byte[] opcode = Codes.OPCODE_ERROR;
 
@@ -247,20 +301,20 @@ public class TFTPPacketry {
 
 
     //TODO: Get rid of this when you're done testing stuff.
-    public static void main(String[] args) {
-
-//        ReadWritePacket packet = new ReadWritePacket(Codes.OPCODE_RRQ, "homestar.jpg", 100);
-//        ByteBuffer buffer = packet.packetToBytes();
+//    public static void main(String[] args) {
 //
-//        ReadWritePacket returnedPacket = ReadWritePacket.bytesToPacket(buffer);
-
-//        byte[] conversion = Codes.intToTwoBytes(15);
-//        int num = Codes.twoBytesToInt(conversion);
-
-        ErrorPacket packet = new ErrorPacket(Codes.ERROR_CODE_ACCESS_VIO, "Test message");
-        ByteBuffer buffer = packet.packetToBytes();
-        ErrorPacket returned = ErrorPacket.bytesToPacket(buffer);
-
-        System.out.println("[[FREE KR0MER!!]]");
-    }
+////        ReadWritePacket packet = new ReadWritePacket(Codes.OPCODE_RRQ, "homestar.jpg", 100);
+////        ByteBuffer buffer = packet.packetToBytes();
+////
+////        ReadWritePacket returnedPacket = ReadWritePacket.bytesToPacket(buffer);
+//
+////        byte[] conversion = Codes.intToTwoBytes(15);
+////        int num = Codes.twoBytesToInt(conversion);
+//
+//        OAckPacket packet = new OAckPacket(100);
+//        ByteBuffer buffer = packet.packetToBytes();
+//        OAckPacket returned = OAckPacket.bytesToPacket(buffer);
+//
+//        System.out.println("[[FREE KR0MER!!]]");
+//    }
 }

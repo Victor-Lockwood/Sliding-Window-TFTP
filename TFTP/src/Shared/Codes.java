@@ -15,32 +15,32 @@ public class Codes {
     /**
      * Opcode for a read request.
      */
-    final static byte[] OPCODE_RRQ = {0, 1};
+    public final static byte[] OPCODE_RRQ = {0, 1};
 
     /**
      * Opcode for a write request.
      */
-    final static byte[] OPCODE_WRQ = {0, 2};
+    public final static byte[] OPCODE_WRQ = {0, 2};
 
     /**
      * Opcode designating a data packet.
      */
-    final static byte[] OPCODE_DATA = {0, 3};
+    public final static byte[] OPCODE_DATA = {0, 3};
 
     /**
      * Opcode designating an acknowledgment packet.
      */
-    final static byte[] OPCODE_ACK = {0, 4};
+    public final static byte[] OPCODE_ACK = {0, 4};
 
     /**
      * Opcode designating an error packet.
      */
-    final static byte[] OPCODE_ERROR = {0, 5};
+    public final static byte[] OPCODE_ERROR = {0, 5};
 
     /**
      * Opcode designating an acknowledgement of selected options.
      */
-    final static byte[] OPCODE_OACK = {0, 6};
+    public final static byte[] OPCODE_OACK = {0, 6};
 
 
     // *** ERROR CODES ***
@@ -48,47 +48,47 @@ public class Codes {
     /**
      * Not defined, see error message (if any).
      */
-    final static byte[] ERROR_CODE_UNDEFINED = {0, 7};
+    public final static byte[] ERROR_CODE_UNDEFINED = {0, 7};
 
     /**
      * File not found.
      */
-    final static byte[] ERROR_CODE_FILE_NOT_FOUND = {0, 1};
+    public final static byte[] ERROR_CODE_FILE_NOT_FOUND = {0, 1};
 
     /**
      * Access violation.
      */
-    final static byte[] ERROR_CODE_ACCESS_VIO = {0, 2};
+    public final static byte[] ERROR_CODE_ACCESS_VIO = {0, 2};
 
     /**
      * Disk full or allocation exceeded.
      */
-    final static byte[] ERROR_CODE_DISK_FULL = {0, 3};
+    public final static byte[] ERROR_CODE_DISK_FULL = {0, 3};
 
     /**
      * Illegal TFTP operation.
      */
-    final static byte[] ERROR_CODE_ILLEGAL_OP = {0, 4};
+    public final static byte[] ERROR_CODE_ILLEGAL_OP = {0, 4};
 
     /**
      * Unknown transfer ID.
      */
-    final static byte[] ERROR_CODE_UNKNOWN_ID = {0, 5};
+    public final static byte[] ERROR_CODE_UNKNOWN_ID = {0, 5};
 
     /**
      * File already exists.
      */
-    final static byte[] ERROR_CODE_FILE_EXISTS = {0, 6};
+    public final static byte[] ERROR_CODE_FILE_EXISTS = {0, 6};
 
     /**
      * No such user.
      */
-    final static byte[] ERROR_CODE_NO_USER = {0, 7};
+    public final static byte[] ERROR_CODE_NO_USER = {0, 7};
 
     /**
      * Transfer should be terminated due to option negotiation.
      */
-    final static byte[] ERROR_CODE_OPTION = {0, 8};
+    public final static byte[] ERROR_CODE_OPTION = {0, 8};
 
     // Modified from:
     // https://stackoverflow.com/questions/1735840/how-do-i-split-an-integer-into-2-byte-binary
