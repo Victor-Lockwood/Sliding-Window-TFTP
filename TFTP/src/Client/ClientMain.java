@@ -7,6 +7,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.SocketAddress;
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
@@ -32,7 +33,7 @@ public class ClientMain {
 
         try {
             DatagramChannel client = DatagramChannel.open();
-            InetSocketAddress serverAddress = new InetSocketAddress(Host, Port);
+            InetSocketAddress initialAddress = new InetSocketAddress(Host, Port);
 
             client.bind(null);
 
@@ -45,11 +46,13 @@ public class ClientMain {
 
             ByteBuffer buffer = readRequest.packetToBytes();
 
-            client.send(buffer, serverAddress);
+            client.send(buffer, initialAddress);
 
             //Get the OACK
             buffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
-            client.receive(buffer);
+            SocketAddress serverAddress = client.receive(buffer);
+
+            System.out.println(serverAddress);
 
             byte[] opcode = TFTPPacketry.getOpcode(buffer);
             if(!Arrays.equals(Codes.OPCODE_OACK, opcode)) {
