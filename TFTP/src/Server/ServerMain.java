@@ -11,8 +11,12 @@ import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
 import java.nio.file.Files;
 import java.util.Arrays;
+import java.util.Iterator;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public class ServerMain {
@@ -29,9 +33,13 @@ public class ServerMain {
         try {
 
             //Start it all up
+            Selector selector = Selector.open();
             DatagramChannel server = DatagramChannel.open();
             InetSocketAddress iAdd = new InetSocketAddress(Host, Port);
             server.bind(iAdd);
+            server.configureBlocking(false);
+            server.register(selector, SelectionKey.OP_READ);
+
             System.out.println("Server started: " + iAdd);
 
             //Initialize our key half
@@ -39,7 +47,30 @@ public class ServerMain {
 
             //Receive our first packet, should be ORRQ or OWRQ
             ByteBuffer buffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
-            SocketAddress remote = server.receive(buffer);
+
+            int keyNum = selector.select(10000);
+
+            SocketAddress remote = null;
+
+            if(keyNum == 0) {
+                System.out.println("Timed out.");
+            } else {
+                Boolean done = false;
+                while(!done) {
+                    Set<SelectionKey> keys = selector.selectedKeys();
+                    Iterator<SelectionKey> iter = keys.iterator();
+
+                    while(iter.hasNext()) {
+                        SelectionKey key = iter.next();
+                        if(key.isReadable()) {
+                            remote = server.receive(buffer);
+                            done = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
 
             System.out.println("Received connection on: " + iAdd);
 
