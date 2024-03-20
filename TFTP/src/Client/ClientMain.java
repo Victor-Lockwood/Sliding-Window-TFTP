@@ -16,6 +16,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 public class ClientMain {
 
@@ -28,7 +29,7 @@ public class ClientMain {
     public static ConcurrentHashMap<Integer, byte[]> blockByteMap;
 
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws InterruptedException {
         blockByteMap = new ConcurrentHashMap<>();
 
         try {
@@ -80,10 +81,25 @@ public class ClientMain {
                 client.receive(dataBuffer);
                 dataBuffer.flip();
 
+                int luckyDrop = ThreadLocalRandom.current().nextInt(100);
+                if(luckyDrop == 1)  {
+                    Thread.sleep(10);
+                    continue;
+                }
+
+                byte[] opcodes = TFTPPacketry.getOpcode(dataBuffer);
+                if(Arrays.equals(opcodes, new byte[]{(byte) 0, (byte) 0})) {
+                    continue;
+                }
+
                 TFTPPacketry.DataPacket dataPacket = TFTPPacketry.DataPacket.bytesToPacket(dataBuffer);
                 int blockNumber = Codes.twoBytesToInt(dataPacket.blockNumber);
                 System.out.println("Received block number " + blockNumber);
-                blockByteMap.put(blockNumber, dataPacket.data);
+                if(!blockByteMap.containsKey(blockNumber)) {
+                    blockByteMap.put(blockNumber, dataPacket.data);
+                } else {
+                    System.out.println("Duplicated packet, discarding.  Block #" + blockNumber);
+                }
 
                 if(dataPacket.data.length < MAX_DATA_SIZE) finished = true;
 

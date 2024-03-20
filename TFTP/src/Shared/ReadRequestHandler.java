@@ -86,11 +86,27 @@ public class ReadRequestHandler implements Runnable {
                 ByteBuffer packetBuffer = packet.packetToBytes();
 
                 try {
-                    server.send(packetBuffer, remote);
+                    int numKeys = 0;
+                    ByteBuffer receivedAckBuffer;
+                    boolean retransmitted = false;
 
-                    ByteBuffer receivedAckBuffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
-                    selector.select();
-                    selector.selectedKeys().clear();
+                    do {
+                        server.send(packetBuffer, remote);
+                        receivedAckBuffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
+
+                        numKeys = selector.select(10);
+                        if(numKeys == 0) {
+                            System.out.println("Timed out, retransmitting block #" + blockNumber);
+
+                            //THANK YOU TO DOMINIC ALTAMURA!!!!
+                            //MAKE SURE YOU DO THIS IN A RETRY OR YOUR POSITION IS SCREWED UP AFTER THE ATTEMPTED SEND!
+                            packetBuffer.rewind();
+                            retransmitted = true;
+                        }
+
+                        selector.selectedKeys().clear();
+                    } while(numKeys == 0);
+
                     server.receive(receivedAckBuffer);
 
                     TFTPPacketry.AckPacket ackToDataPacket = TFTPPacketry.AckPacket.bytesToPacket(receivedAckBuffer);

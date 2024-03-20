@@ -39,6 +39,7 @@ public class ServerMain {
                 SocketAddress remote = server.receive(buffer);
 
                 buffer.flip();
+                //TODO: Consider an executor service
                 new Thread(new Reactor(remote, buffer)).start();
             }
 
