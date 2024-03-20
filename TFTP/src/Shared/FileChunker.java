@@ -10,9 +10,16 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class FileChunker {
 
-    public static HashMap<Integer, TFTPPacketry.DataPacket> fileToHashmap(int maxDataSize, String fileName) throws IOException {
+    /**
+     * Given a file name, chunk it up into packets and stick the packets in a HashMap with their block numbers as the keys.
+     * @param maxDataSize Max size of the data to be stored in the packet.
+     * @param fileName Name of the file to retrieve.
+     * @return A HashMap of the file divided into packets.  Block numbers are the keys
+     * @throws IOException
+     */
+    public static HashMap<Integer, TFTPPacketry.DataPacket> fileToHashmap(int maxDataSize, String fileName) throws IOException, FileNotFoundException {
         //Load in our file
-        File file = new File("/tmp/" + fileName);
+        File file = new File(fileName);
         long fileSize = file.length();
         FileInputStream fileStream = new FileInputStream(file);
 
@@ -34,6 +41,8 @@ public class FileChunker {
             blockPacketMap.put(block, packet);
             block++;
         }
+
+        fileStream.close();
 
         return blockPacketMap;
     }
