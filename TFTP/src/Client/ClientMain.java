@@ -33,6 +33,8 @@ public class ClientMain {
         blockByteMap = new ConcurrentHashMap<>();
 
         try {
+            //TODO: Send this in the handshake
+            int receiveWindowSize = 10;
             DatagramChannel client = DatagramChannel.open();
             InetSocketAddress initialAddress = new InetSocketAddress(Host, Port);
 
@@ -75,6 +77,10 @@ public class ClientMain {
             client.send(buffer, serverAddress);
 
             boolean finished = false;
+            int expectedBlockNumber = 1;
+
+            int largestAcceptableFrame = receiveWindowSize;
+            int lastFrameReceived = 0;
 
             while(!finished) {
                 ByteBuffer dataBuffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
@@ -89,15 +95,25 @@ public class ClientMain {
 //                }
 
                 byte[] opcodes = TFTPPacketry.getOpcode(dataBuffer);
+                //TODO: Handle error codes appropriately
                 if(!Arrays.equals(opcodes, Codes.OPCODE_DATA)) {
                     continue;
                 }
 
                 TFTPPacketry.DataPacket dataPacket = TFTPPacketry.DataPacket.bytesToPacket(dataBuffer);
                 int blockNumber = Codes.twoBytesToInt(dataPacket.blockNumber);
+
+                //Outside window
+                if(blockNumber <= lastFrameReceived || blockNumber > largestAcceptableFrame) {
+                    continue;
+                }
+
+
                 System.out.println("Received block number " + blockNumber);
                 if(!blockByteMap.containsKey(blockNumber)) {
+                    lastFrameReceived = blockNumber;
                     blockByteMap.put(blockNumber, dataPacket.data);
+                    largestAcceptableFrame = lastFrameReceived + receiveWindowSize;
                 } else {
                     System.out.println("Duplicated packet, discarding.  Block #" + blockNumber);
                 }
@@ -107,6 +123,8 @@ public class ClientMain {
                 TFTPPacketry.AckPacket dataAck = new TFTPPacketry.AckPacket(dataPacket.blockNumber);
                 ByteBuffer dataAckBuffer = dataAck.packetToBytes();
                 client.send(dataAckBuffer, serverAddress);
+
+                expectedBlockNumber++;
             }
 
             File receivedFile = new File("/tmp/homestarreceived.jpg");

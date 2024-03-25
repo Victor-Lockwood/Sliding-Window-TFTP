@@ -39,9 +39,6 @@ public class ReadRequestHandler {
 
     public void run() {
         try {
-            int lastAcknowledgementReceived = 0;
-            int lastFrameSent = 0;
-
             //Convert our bytes into a usable structure, extract the key half and generate the initial key
             TFTPPacketry.ReadWritePacket receivedPacket = TFTPPacketry.ReadWritePacket.bytesToPacket(buffer);
 
@@ -79,43 +76,79 @@ public class ReadRequestHandler {
             //Break up the file into our hashmap
             blockPacketMap = FileChunker.fileToHashmap(MAX_DATA_SIZE, "/tmp/" + receivedPacket.filename);
 
-            //Transmit the hashmap
-            blockPacketMap.forEach((blockNumber, packet) -> {
-                ByteBuffer packetBuffer = packet.packetToBytes();
+            //https://www.javatpoint.com/sliding-window-protocol-in-java
+            int start = 1;
+            int numberOfBlocks = blockPacketMap.size();
 
-                try {
-                    int numKeys = 0;
-                    ByteBuffer receivedAckBuffer;
-                    boolean retransmitted = false;
+            int lowerBound = 0;
+            int lastFrameSent = 0;
+            HashMap<Integer, TFTPPacketry.DataPacket> sentPackets = new HashMap<>();
 
-                    do {
-                        server.send(packetBuffer, remote);
-                        receivedAckBuffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
+            while(lowerBound <= numberOfBlocks) {
 
-                        numKeys = selector.select(10);
-                        if(numKeys == 0) {
-                            System.out.println("Timed out, retransmitting block #" + blockNumber);
-                            retransmitted = true;
+                //can send so long as lastFrameSent - lastAcknowledgmentReceived is less than or equal to the window size
 
-                            //THANK YOU TO DOMINIC ALTAMURA!!!!
-                            //MAKE SURE YOU DO THIS IN A RETRY OR YOUR POSITION IS SCREWED UP AFTER THE ATTEMPTED SEND!
-                            packetBuffer.rewind();
-                        }
+                //Send out our window
+                while(lastFrameSent - lowerBound < sendWindowSize) {
+                    int nextBlockNum = lastFrameSent + 1;
+                    TFTPPacketry.DataPacket packetToSend = blockPacketMap.get(nextBlockNum);
 
-                        selector.selectedKeys().clear();
-                    } while(numKeys == 0);
+                    //Nothing left to send, handle remaining acks
+                    if(packetToSend == null) break;
 
-                    server.receive(receivedAckBuffer);
+                    server.send(packetToSend.packetToBytes(), remote);
+                    packetToSend.timeSent = System.nanoTime();
+                    sentPackets.put(nextBlockNum, packetToSend);
 
-                    TFTPPacketry.AckPacket ackToDataPacket = TFTPPacketry.AckPacket.bytesToPacket(receivedAckBuffer);
-                    System.out.println("Received ACK for block " + Codes.twoBytesToInt(ackToDataPacket.blockNumber));
-
-                } catch (IOException e) {
-                    System.err.println("Couldn't get I/O for connection.");
-                    e.printStackTrace();
-                    System.exit(-1);
+                    lastFrameSent = nextBlockNum;
                 }
-            });
+
+                //Receive an ack
+                ByteBuffer receivedAckBuffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
+
+
+                selector.select();
+                server.receive(receivedAckBuffer);
+                TFTPPacketry.AckPacket receivedAck = TFTPPacketry.AckPacket.bytesToPacket(receivedAckBuffer);
+                int receivedBlockNumber = Codes.twoBytesToInt(receivedAck.blockNumber);
+
+                System.out.println("sentPackets size: " + sentPackets.size());
+                TFTPPacketry.DataPacket ackedDataPacket = sentPackets.get(receivedBlockNumber);
+                ackedDataPacket.isAcked = true;
+                System.out.println("Got ack, block number: " + receivedBlockNumber);
+
+                //Slide the window
+                if(receivedBlockNumber == lowerBound + 1) {
+                    //We got the next ack, check if there were any right after
+                    int nextStart = receivedBlockNumber;
+                    while (sentPackets.containsKey(nextStart + 1)) {
+                        nextStart++;
+                    }
+
+                    lowerBound = nextStart;
+                    System.out.println("New lower bound: " + lowerBound);
+                } else {
+                    //Check on that next guy.  If we haven't heard from him in a while,
+                    //resend him
+                    TFTPPacketry.DataPacket sus = sentPackets.get(lowerBound + 1);
+                    if(sus == null) continue;
+                    long elapsed = System.nanoTime() - sus.timeSent;
+
+                    //Believe it or not, this is 10ms
+                    if(elapsed >= 10000000) {
+                        System.out.println("Elapsed: " + elapsed);
+                        int block = Codes.twoBytesToInt(sus.blockNumber);
+                        System.out.println("Retransmitting block number " + block);
+                        TFTPPacketry.DataPacket packetToSend = blockPacketMap.get(block);
+                        server.send(packetToSend.packetToBytes(), remote);
+                        packetToSend.timeSent = System.nanoTime();
+                    }
+                }
+
+            }
+
+            server.close();
+
         } catch (IOException e) {
             System.err.println("Couldn't get I/O for connection.");
             e.printStackTrace();

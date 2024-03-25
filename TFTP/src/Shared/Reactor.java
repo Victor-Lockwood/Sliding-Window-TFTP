@@ -32,7 +32,7 @@ public class Reactor implements Runnable {
 
             if(Arrays.equals(opcode, Codes.OPCODE_RRQ)) {
                 //Read
-                new ReadRequestHandler(selector, server, remote, buffer, 3).run();
+                new ReadRequestHandler(selector, server, remote, buffer, 10).run();
             } else if(Arrays.equals(opcode, Codes.OPCODE_WRQ)) {
                 //Write
                 //TODO: Write

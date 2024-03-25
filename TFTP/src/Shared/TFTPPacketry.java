@@ -109,6 +109,10 @@ public class TFTPPacketry {
 
         public byte[] data;
 
+        public boolean isAcked = false;
+
+        public long timeSent = 0;
+
         public DataPacket(){}
 
         public DataPacket(byte[] blockNumber, byte[] data) {
