@@ -10,6 +10,7 @@ import java.time.chrono.IsoEra;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class ReadRequestHandler {
     public static int MAX_DATA_SIZE = 512;
@@ -46,8 +47,10 @@ public class ReadRequestHandler {
             long generatedKey = XorHandler.initializeXorKey(receivedPacket.keyHalf);
             System.out.println("Generated key: " + generatedKey);
 
+            sendWindowSize = Codes.twoBytesToInt(receivedPacket.windowSize);
+
             //Build and send the OACK
-            TFTPPacketry.OAckPacket oackPacket = new TFTPPacketry.OAckPacket(initialKeyHalf);
+            TFTPPacketry.OAckPacket oackPacket = new TFTPPacketry.OAckPacket(initialKeyHalf, receivedPacket.isDrop, receivedPacket.windowSize);
             buffer = oackPacket.packetToBytes();
 
             server.send(buffer, remote);
@@ -82,7 +85,7 @@ public class ReadRequestHandler {
 
             int lowerBound = 0;
             int lastFrameSent = 0;
-            HashMap<Integer, TFTPPacketry.DataPacket> sentPackets = new HashMap<>();
+            ConcurrentHashMap<Integer, TFTPPacketry.DataPacket> sentPackets = new ConcurrentHashMap<>();
 
             while(lowerBound <= numberOfBlocks) {
 
@@ -101,6 +104,8 @@ public class ReadRequestHandler {
                     sentPackets.put(nextBlockNum, packetToSend);
 
                     lastFrameSent = nextBlockNum;
+
+                    System.out.println("Sent " + nextBlockNum);
                 }
 
                 //Receive an ack
@@ -114,7 +119,6 @@ public class ReadRequestHandler {
                     TFTPPacketry.AckPacket receivedAck = TFTPPacketry.AckPacket.bytesToPacket(receivedAckBuffer);
                     receivedBlockNumber = Codes.twoBytesToInt(receivedAck.blockNumber);
 
-                    System.out.println("sentPackets size: " + sentPackets.size());
                     TFTPPacketry.DataPacket ackedDataPacket = sentPackets.get(receivedBlockNumber);
                     ackedDataPacket.isAcked = true;
                     System.out.println("Got ack, block number: " + receivedBlockNumber);

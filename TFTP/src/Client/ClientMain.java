@@ -45,7 +45,7 @@ public class ClientMain {
             System.out.println("Initial key half: " + initialKeyHalf);
 
             //Create, package and send ORRQ
-            TFTPPacketry.ReadWritePacket readRequest = new TFTPPacketry.ReadWritePacket(Codes.OPCODE_RRQ, "homestar.jpg", initialKeyHalf);
+            TFTPPacketry.ReadWritePacket readRequest = new TFTPPacketry.ReadWritePacket(Codes.OPCODE_RRQ, "homestar.jpg", initialKeyHalf, new byte[]{ (byte)0, (byte) 1}, Codes.intToTwoBytes(receiveWindowSize));
 
             ByteBuffer buffer = readRequest.packetToBytes();
 
@@ -104,11 +104,11 @@ public class ClientMain {
                 TFTPPacketry.DataPacket dataPacket = TFTPPacketry.DataPacket.bytesToPacket(dataBuffer);
                 int blockNumber = Codes.twoBytesToInt(dataPacket.blockNumber);
 
-//                if(blockNumber == 20 && !dropOne) {
-//                    dropOne = true;
-//                    Thread.sleep(15);
-//                    continue;
-//                }
+                if(blockNumber == 20 && !dropOne) {
+                    dropOne = true;
+                    Thread.sleep(15);
+                    continue;
+                }
 
                 System.out.println("Received block number " + blockNumber);
                 if(!blockByteMap.containsKey(blockNumber)) {

@@ -1,9 +1,6 @@
 package Shared;
 
-import javax.swing.undo.AbstractUndoableEdit;
-import java.nio.Buffer;
 import java.nio.ByteBuffer;
-import java.util.Arrays;
 
 /**
  * Specs for TFTP packet structure: https://datatracker.ietf.org/doc/html/rfc1350
@@ -25,24 +22,36 @@ public class TFTPPacketry {
         public final String mode = "octet";
 
         public final String option1 = "key";
+        
+        public final String option2 = "drop";
+        
+        public final String option3 = "winsize";
 
         public long keyHalf;
 
+        public byte[] isDrop;
+        
+        public byte[] windowSize;
+
         public ReadWritePacket(){}
 
-        public ReadWritePacket(byte[] opcode, String filename, long keyHalf) {
+        public ReadWritePacket(byte[] opcode, String filename, long keyHalf, byte[] isDrop, byte[] windowSize) {
             this.opcode = opcode;
             this.filename = filename;
             this.keyHalf = keyHalf;
+            this.isDrop = isDrop;
+            this.windowSize = windowSize;
         }
 
         public ByteBuffer packetToBytes() {
             byte[] filenameBytes = this.filename.getBytes();
             byte[] modeBytes = this.mode.getBytes();
             byte[] option1Bytes = this.option1.getBytes();
+            byte[] option2Bytes = this.option2.getBytes();
+            byte[] option3bytes = this.option3.getBytes();
 
             //The +4 is for the terminators
-            int packetLength = opcode.length + filenameBytes.length + modeBytes.length + option1Bytes.length + Long.BYTES + 4;
+            int packetLength = opcode.length + filenameBytes.length + modeBytes.length + option1Bytes.length + Long.BYTES + option2Bytes.length + isDrop.length + option3bytes.length + windowSize.length + 7;
 
             ByteBuffer buffer = ByteBuffer.allocate(packetLength);
 
@@ -55,6 +64,13 @@ public class TFTPPacketry {
             buffer.put(terminator);
             buffer.putLong(keyHalf);
             buffer.put(terminator);
+            buffer.put(option2Bytes);
+            buffer.put(terminator);
+            buffer.put(isDrop);
+            buffer.put(terminator);
+            buffer.put(option3bytes);
+            buffer.put(terminator);
+            buffer.put(windowSize);
             buffer.flip();
 
             return buffer;
@@ -74,26 +90,33 @@ public class TFTPPacketry {
             //Get the filename and the other strings out
             //I really only need the filename, but at least this way I have the cursor set for the keyhalf position
             for(int j = 0; j < 3; j++) {
-                StringBuilder stringBuilder = new StringBuilder();
-
-                for(int i = cursor; i < bytes.length; i++) {
-
-                    if(bytes[i] == packet.terminator) {
-                        cursor = i+1;
-                        names[j] = stringBuilder.toString();
-                        break;
-                    }
-
-                    byte[] charSeq = new byte[]{bytes[i]};
-                    stringBuilder.append(new String(charSeq));
-                }
+                cursor = getStringFromBuffer(cursor, bytes, packet.terminator, names, j);
             }
 
             packet.filename = names[0];
             packet.keyHalf = buffer.getLong(cursor);
+            cursor += Long.BYTES;
+            cursor++;
+
+            String[] options = new String[2];
+            cursor = getStringFromBuffer(cursor, bytes, packet.terminator, options, 0);
+
+            buffer.position(cursor);
+            packet.isDrop = new byte[2];
+            buffer.get(packet.isDrop);
+
+            cursor+= 3;
+
+            cursor = getStringFromBuffer(cursor, bytes, packet.terminator, options, 1);
+
+            buffer.position(cursor);
+            packet.windowSize = new byte[2];
+            buffer.get(packet.windowSize);
 
             return packet;
         }
+
+
     }
 
     /**
@@ -200,17 +223,31 @@ public class TFTPPacketry {
 
         public final String option1 = "key";
 
+        public final String option2 = "drop";
+
+        public final String option3 = "winsize";
+
         public long keyHalf;
+
+        public byte[] isDrop;
+
+        public byte[] windowSize;
 
         public OAckPacket() {}
 
-        public OAckPacket(long keyHalf) { this.keyHalf = keyHalf; }
+        public OAckPacket(long keyHalf, byte[] isDrop, byte[] windowSize) {
+            this.keyHalf = keyHalf;
+            this.isDrop = isDrop;
+            this.windowSize = windowSize;
+        }
 
         public ByteBuffer packetToBytes() {
             byte[] option1Bytes = this.option1.getBytes();
+            byte[] option2Bytes = this.option2.getBytes();
+            byte[] option3Bytes = this.option3.getBytes();
 
             //2 terminators for acking 1 option
-            int packetLength = this.opcode.length + option1Bytes.length + Long.BYTES + 2;
+            int packetLength = this.opcode.length + option1Bytes.length + Long.BYTES + option2Bytes.length + isDrop.length + option3Bytes.length + windowSize.length + 5;
 
             ByteBuffer buffer = ByteBuffer.allocate(packetLength);
 
@@ -219,6 +256,13 @@ public class TFTPPacketry {
             buffer.put(this.terminator);
             buffer.putLong(this.keyHalf);
             buffer.put(this.terminator);
+            buffer.put(option2Bytes);
+            buffer.put(this.terminator);
+            buffer.put(this.isDrop);
+            buffer.put(this.terminator);
+            buffer.put(option3Bytes);
+            buffer.put(this.terminator);
+            buffer.put(this.windowSize);
             buffer.flip();
 
             return buffer;
@@ -241,6 +285,24 @@ public class TFTPPacketry {
             }
 
             packet.keyHalf = buffer.getLong(cursor);
+            cursor += Long.BYTES;
+            cursor++;
+
+            String[] options = new String[2];
+            cursor = getStringFromBuffer(cursor, bytes, packet.terminator, options, 0);
+
+            buffer.position(cursor);
+            packet.isDrop = new byte[2];
+            buffer.get(packet.isDrop);
+
+            cursor+= 3;
+
+            cursor = getStringFromBuffer(cursor, bytes, packet.terminator, options, 1);
+
+            buffer.position(cursor);
+            packet.windowSize = new byte[2];
+            buffer.get(packet.windowSize);
+
 
             return packet;
         }
@@ -310,6 +372,23 @@ public class TFTPPacketry {
         byte[] bytes = buffer.array();
 
         return new byte[]{bytes[0], bytes[1]};
+    }
+
+    private static int getStringFromBuffer(int cursor, byte[] bytes, byte terminator, String[] names, int j) {
+        StringBuilder stringBuilder = new StringBuilder();
+
+        for(int i = cursor; i < bytes.length; i++) {
+
+            if(bytes[i] == terminator) {
+                cursor = i+1;
+                names[j] = stringBuilder.toString();
+                break;
+            }
+
+            byte[] charSeq = new byte[]{bytes[i]};
+            stringBuilder.append(new String(charSeq));
+        }
+        return cursor;
     }
 
 
