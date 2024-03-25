@@ -97,7 +97,7 @@ public class ReadRequestHandler {
                     if(packetToSend == null) break;
 
                     server.send(packetToSend.packetToBytes(), remote);
-                    packetToSend.timeSent = System.nanoTime();
+                    packetToSend.timeSent = System.currentTimeMillis();
                     sentPackets.put(nextBlockNum, packetToSend);
 
                     lastFrameSent = nextBlockNum;
@@ -106,42 +106,46 @@ public class ReadRequestHandler {
                 //Receive an ack
                 ByteBuffer receivedAckBuffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
 
-
                 selector.select();
-                server.receive(receivedAckBuffer);
-                TFTPPacketry.AckPacket receivedAck = TFTPPacketry.AckPacket.bytesToPacket(receivedAckBuffer);
-                int receivedBlockNumber = Codes.twoBytesToInt(receivedAck.blockNumber);
+                int receivedBlockNumber = 0;
 
-                System.out.println("sentPackets size: " + sentPackets.size());
-                TFTPPacketry.DataPacket ackedDataPacket = sentPackets.get(receivedBlockNumber);
-                ackedDataPacket.isAcked = true;
-                System.out.println("Got ack, block number: " + receivedBlockNumber);
+                //if(numKeys > 0) {
+                    server.receive(receivedAckBuffer);
+                    TFTPPacketry.AckPacket receivedAck = TFTPPacketry.AckPacket.bytesToPacket(receivedAckBuffer);
+                    receivedBlockNumber = Codes.twoBytesToInt(receivedAck.blockNumber);
+
+                    System.out.println("sentPackets size: " + sentPackets.size());
+                    TFTPPacketry.DataPacket ackedDataPacket = sentPackets.get(receivedBlockNumber);
+                    ackedDataPacket.isAcked = true;
+                    System.out.println("Got ack, block number: " + receivedBlockNumber);
+                //}
+
 
                 //Slide the window
                 if(receivedBlockNumber == lowerBound + 1) {
                     //We got the next ack, check if there were any right after
                     int nextStart = receivedBlockNumber;
-                    while (sentPackets.containsKey(nextStart + 1)) {
+                    while (sentPackets.containsKey(nextStart + 1) && sentPackets.get(nextStart + 1).isAcked) {
                         nextStart++;
                     }
 
                     lowerBound = nextStart;
-                    System.out.println("New lower bound: " + lowerBound);
+                    //System.out.println("\nNew lower bound: " + lowerBound + "\n");
                 } else {
                     //Check on that next guy.  If we haven't heard from him in a while,
                     //resend him
                     TFTPPacketry.DataPacket sus = sentPackets.get(lowerBound + 1);
+                    //System.out.println("Sus packet: " + (lowerBound + 1));
                     if(sus == null) continue;
-                    long elapsed = System.nanoTime() - sus.timeSent;
+                    long elapsed = System.currentTimeMillis() - sus.timeSent;
 
-                    //Believe it or not, this is 10ms
-                    if(elapsed >= 10000000) {
+                    if(elapsed >= 10) {
                         System.out.println("Elapsed: " + elapsed);
                         int block = Codes.twoBytesToInt(sus.blockNumber);
                         System.out.println("Retransmitting block number " + block);
                         TFTPPacketry.DataPacket packetToSend = blockPacketMap.get(block);
                         server.send(packetToSend.packetToBytes(), remote);
-                        packetToSend.timeSent = System.nanoTime();
+                        packetToSend.timeSent = System.currentTimeMillis();
                     }
                 }
 

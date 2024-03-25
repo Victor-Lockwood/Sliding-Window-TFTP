@@ -77,7 +77,7 @@ public class ClientMain {
             client.send(buffer, serverAddress);
 
             boolean finished = false;
-            int expectedBlockNumber = 1;
+            boolean dropOne = false;
 
             int largestAcceptableFrame = receiveWindowSize;
             int lastFrameReceived = 0;
@@ -88,11 +88,12 @@ public class ClientMain {
                 dataBuffer.flip();
 
                 //TODO: Uncomment for drop simulation
-//                int luckyDrop = ThreadLocalRandom.current().nextInt(100);
-//                if(luckyDrop == 1)  {
-//                    Thread.sleep(10);
-//                    continue;
-//                }
+                int luckyDrop = ThreadLocalRandom.current().nextInt(100);
+                if(luckyDrop == 1)  {
+                    System.out.println("Dropping");
+                    Thread.sleep(15);
+                    continue;
+                }
 
                 byte[] opcodes = TFTPPacketry.getOpcode(dataBuffer);
                 //TODO: Handle error codes appropriately
@@ -103,11 +104,11 @@ public class ClientMain {
                 TFTPPacketry.DataPacket dataPacket = TFTPPacketry.DataPacket.bytesToPacket(dataBuffer);
                 int blockNumber = Codes.twoBytesToInt(dataPacket.blockNumber);
 
-                //Outside window
-                if(blockNumber <= lastFrameReceived || blockNumber > largestAcceptableFrame) {
-                    continue;
-                }
-
+//                if(blockNumber == 20 && !dropOne) {
+//                    dropOne = true;
+//                    Thread.sleep(15);
+//                    continue;
+//                }
 
                 System.out.println("Received block number " + blockNumber);
                 if(!blockByteMap.containsKey(blockNumber)) {
@@ -123,8 +124,6 @@ public class ClientMain {
                 TFTPPacketry.AckPacket dataAck = new TFTPPacketry.AckPacket(dataPacket.blockNumber);
                 ByteBuffer dataAckBuffer = dataAck.packetToBytes();
                 client.send(dataAckBuffer, serverAddress);
-
-                expectedBlockNumber++;
             }
 
             File receivedFile = new File("/tmp/homestarreceived.jpg");
