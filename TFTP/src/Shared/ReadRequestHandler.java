@@ -27,15 +27,21 @@ public class ReadRequestHandler {
 
     ByteBuffer buffer;
 
-    public ReadRequestHandler(Selector selector, DatagramChannel server, SocketAddress remote, ByteBuffer buffer) {
+    public int sendWindowSize;
+
+    public ReadRequestHandler(Selector selector, DatagramChannel server, SocketAddress remote, ByteBuffer buffer, int sendWindowSize) {
         this.selector = selector;
         this.server = server;
         this.remote = remote;
         this.buffer = buffer;
+        this.sendWindowSize = sendWindowSize;
     }
 
     public void run() {
         try {
+            int lastAcknowledgementReceived = 0;
+            int lastFrameSent = 0;
+
             //Convert our bytes into a usable structure, extract the key half and generate the initial key
             TFTPPacketry.ReadWritePacket receivedPacket = TFTPPacketry.ReadWritePacket.bytesToPacket(buffer);
 
