@@ -81,14 +81,15 @@ public class ClientMain {
                 client.receive(dataBuffer);
                 dataBuffer.flip();
 
-                int luckyDrop = ThreadLocalRandom.current().nextInt(100);
-                if(luckyDrop == 1)  {
-                    Thread.sleep(10);
-                    continue;
-                }
+                //TODO: Uncomment for drop simulation
+//                int luckyDrop = ThreadLocalRandom.current().nextInt(100);
+//                if(luckyDrop == 1)  {
+//                    Thread.sleep(10);
+//                    continue;
+//                }
 
                 byte[] opcodes = TFTPPacketry.getOpcode(dataBuffer);
-                if(Arrays.equals(opcodes, new byte[]{(byte) 0, (byte) 0})) {
+                if(!Arrays.equals(opcodes, Codes.OPCODE_DATA)) {
                     continue;
                 }
 

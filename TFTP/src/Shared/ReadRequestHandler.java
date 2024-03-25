@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Set;
 
-public class ReadRequestHandler implements Runnable {
+public class ReadRequestHandler {
     public static int MAX_DATA_SIZE = 512;
 
     //4 is header overhead
@@ -52,36 +52,28 @@ public class ReadRequestHandler implements Runnable {
             //Receive first ACK
             buffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
 
-            int keynum = selector.select(10000);
+            int numKeysOack = 0;
+            while (numKeysOack == 0) {
+                numKeysOack = selector.select(100);
 
-            //TODO: Honestly don;t care much about the keys I don;t think.  Just need to make sure we got something.  The selector is kinda a means to an end for timeouts.
-            if(keynum == 0) {
-                System.out.println("Timed out");
-            } else {
-                boolean done = false;
-                while(!done) {
-                    Set<SelectionKey> keys = selector.selectedKeys();
-                    Iterator<SelectionKey> iter = keys.iterator();
-
-                    while (iter.hasNext()) {
-                        SelectionKey key = iter.next();
-                        if(key.isReadable()) {
-                            server.receive(buffer);
-                            done = true;
-                        }
-                    }
+                //Timed out, retransmit OACK
+                if(numKeysOack == 0) {
+                    buffer.rewind();
+                    server.send(buffer, remote);
                 }
             }
 
+            //Receive first ack
+            server.receive(buffer);
             selector.selectedKeys().clear();
 
-            //selector.select();
-            //server.receive(buffer);
             TFTPPacketry.AckPacket ack = TFTPPacketry.AckPacket.bytesToPacket(buffer);
             System.out.println("Got ack, block number: " + Codes.twoBytesToInt(ack.blockNumber));
 
+            //Break up the file into our hashmap
             blockPacketMap = FileChunker.fileToHashmap(MAX_DATA_SIZE, "/tmp/" + receivedPacket.filename);
 
+            //Transmit the hashmap
             blockPacketMap.forEach((blockNumber, packet) -> {
                 ByteBuffer packetBuffer = packet.packetToBytes();
 
@@ -97,11 +89,11 @@ public class ReadRequestHandler implements Runnable {
                         numKeys = selector.select(10);
                         if(numKeys == 0) {
                             System.out.println("Timed out, retransmitting block #" + blockNumber);
+                            retransmitted = true;
 
                             //THANK YOU TO DOMINIC ALTAMURA!!!!
                             //MAKE SURE YOU DO THIS IN A RETRY OR YOUR POSITION IS SCREWED UP AFTER THE ATTEMPTED SEND!
                             packetBuffer.rewind();
-                            retransmitted = true;
                         }
 
                         selector.selectedKeys().clear();

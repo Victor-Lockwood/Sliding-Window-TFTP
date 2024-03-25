@@ -26,8 +26,11 @@ public class FileChunker {
         HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = new HashMap<>();
 
         int block = 1;
-        TFTPPacketry.DataPacket packet;
+        int numLastBytes = 0;
+
         while (fileStream.available() != 0) {
+            TFTPPacketry.DataPacket packet;
+
             byte chunkBytes[];
             if (fileStream.available() > maxDataSize) {
                 chunkBytes = new byte[maxDataSize];
@@ -36,10 +39,16 @@ public class FileChunker {
             }
 
             fileStream.read(chunkBytes);
+            numLastBytes = chunkBytes.length;
             packet = new TFTPPacketry.DataPacket(Codes.intToTwoBytes(block), chunkBytes);
 
             blockPacketMap.put(block, packet);
             block++;
+        }
+
+        if(numLastBytes == maxDataSize) {
+            TFTPPacketry.DataPacket packet = new TFTPPacketry.DataPacket(Codes.intToTwoBytes(block), new byte[]{});
+            blockPacketMap.put(block, packet);
         }
 
         fileStream.close();

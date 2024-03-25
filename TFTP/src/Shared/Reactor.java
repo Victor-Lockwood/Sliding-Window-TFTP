@@ -1,18 +1,12 @@
 package Shared;
 
-import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
-import java.lang.reflect.Array;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Set;
 
 public class Reactor implements Runnable {
 
@@ -34,15 +28,14 @@ public class Reactor implements Runnable {
             server.register(selector, SelectionKey.OP_READ);
 
             //Get in here, handle OACK
-
             byte[] opcode = TFTPPacketry.getOpcode(buffer);
-            //TODO: Setup for passing to handlers
+
             if(Arrays.equals(opcode, Codes.OPCODE_RRQ)) {
                 //Read
-                new Thread(new ReadRequestHandler(selector, server, remote, buffer)).start();
+                new ReadRequestHandler(selector, server, remote, buffer).run();
             } else if(Arrays.equals(opcode, Codes.OPCODE_WRQ)) {
                 //Write
-
+                //TODO: Write
             }
 
         } catch(IOException e) {
