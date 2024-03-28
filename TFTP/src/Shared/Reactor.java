@@ -1,5 +1,7 @@
 package Shared;
 
+import Server.ReadRequestHandler;
+
 import java.io.IOException;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
@@ -32,7 +34,7 @@ public class Reactor implements Runnable {
 
             if(Arrays.equals(opcode, Codes.OPCODE_RRQ)) {
                 //Read
-                new ReadRequestHandler(selector, server, remote, buffer, 10).run();
+                new ReadRequestHandler(selector, server, remote, buffer).run();
             } else if(Arrays.equals(opcode, Codes.OPCODE_WRQ)) {
                 //Write
                 //TODO: Write

@@ -1,0 +1,79 @@
+package Server;
+
+import Shared.Codes;
+import Shared.Sender;
+import Shared.TFTPPacketry;
+import Shared.XorHandler;
+
+import java.io.IOException;
+import java.net.SocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.channels.DatagramChannel;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
+import java.time.chrono.IsoEra;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class ReadRequestHandler {
+    public static int MAX_DATA_SIZE = 512;
+
+    //4 is header overhead
+    public static int MAX_PACKET_SIZE = MAX_DATA_SIZE + 4;
+
+    final SocketAddress remote;
+
+    public final Selector selector;
+
+    public final DatagramChannel server;
+    ByteBuffer buffer;
+
+    public ReadRequestHandler(Selector selector, DatagramChannel server, SocketAddress remote, ByteBuffer buffer) {
+        this.selector = selector;
+        this.server = server;
+        this.remote = remote;
+        this.buffer = buffer;
+    }
+
+    public void run() {
+        try {
+            //Convert our bytes into a usable structure, extract the key half and generate the initial key
+            TFTPPacketry.ReadWritePacket receivedPacket = TFTPPacketry.ReadWritePacket.bytesToPacket(buffer);
+
+            long initialKeyHalf = XorHandler.setInitialClientKeyHalf();
+            long generatedKey = XorHandler.initializeXorKey(receivedPacket.keyHalf);
+            System.out.println("Generated key: " + generatedKey);
+
+            //Build and send the OACK
+            TFTPPacketry.OAckPacket oackPacket = new TFTPPacketry.OAckPacket(initialKeyHalf, receivedPacket.isDrop, receivedPacket.windowSize);
+            buffer = oackPacket.packetToBytes();
+
+            server.send(buffer, remote);
+
+            //Receive first ACK
+            buffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
+
+            int numKeysOack = 0;
+            while (numKeysOack == 0) {
+                numKeysOack = selector.select(100);
+
+                //Timed out, retransmit OACK
+                if(numKeysOack == 0) {
+                    buffer.rewind();
+                    server.send(buffer, remote);
+                }
+            }
+
+            Sender.startSend(receivedPacket, selector, server, remote, buffer, Codes.twoBytesToInt(receivedPacket.windowSize));
+
+            server.close();
+
+        } catch (IOException e) {
+            System.err.println("Couldn't get I/O for connection.");
+            e.printStackTrace();
+            System.exit(-1);
+        }
+    }
+}

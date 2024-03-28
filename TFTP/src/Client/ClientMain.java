@@ -1,39 +1,23 @@
 package Client;
 import Shared.Codes;
+import Shared.Receiver;
 import Shared.TFTPPacketry;
 import Shared.XorHandler;
-
-import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
-import java.nio.Buffer;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
-import java.nio.channels.Selector;
-import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ThreadLocalRandom;
 
 public class ClientMain {
 
     public static String Host = "127.0.0.1";
     public static int Port = 26900;
 
-    public static int MAX_DATA_SIZE = 512;
-    public static int MAX_PACKET_SIZE = MAX_DATA_SIZE + 4;
-
-    public static ConcurrentHashMap<Integer, byte[]> blockByteMap;
-
-
     public static void main(String[] args) throws InterruptedException {
-        blockByteMap = new ConcurrentHashMap<>();
 
         try {
-            //TODO: Send this in the handshake
             int receiveWindowSize = 10;
             DatagramChannel client = DatagramChannel.open();
             InetSocketAddress initialAddress = new InetSocketAddress(Host, Port);
@@ -46,16 +30,12 @@ public class ClientMain {
 
             //Create, package and send ORRQ
             TFTPPacketry.ReadWritePacket readRequest = new TFTPPacketry.ReadWritePacket(Codes.OPCODE_RRQ, "homestar.jpg", initialKeyHalf, new byte[]{ (byte)0, (byte) 1}, Codes.intToTwoBytes(receiveWindowSize));
-
             ByteBuffer buffer = readRequest.packetToBytes();
-
             client.send(buffer, initialAddress);
 
             //Get the OACK
-            buffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
+            buffer = ByteBuffer.allocate(Codes.MAX_PACKET_SIZE);
             SocketAddress serverAddress = client.receive(buffer);
-
-            System.out.println(serverAddress);
 
             byte[] opcode = TFTPPacketry.getOpcode(buffer);
             if(!Arrays.equals(Codes.OPCODE_OACK, opcode)) {
@@ -76,64 +56,7 @@ public class ClientMain {
             buffer = ack.packetToBytes();
             client.send(buffer, serverAddress);
 
-            boolean finished = false;
-            boolean dropOne = false;
-
-            int largestAcceptableFrame = receiveWindowSize;
-            int lastFrameReceived = 0;
-
-            while(!finished) {
-                ByteBuffer dataBuffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
-                client.receive(dataBuffer);
-                dataBuffer.flip();
-
-                //TODO: Uncomment for drop simulation
-                int luckyDrop = ThreadLocalRandom.current().nextInt(100);
-                if(luckyDrop == 1)  {
-                    System.out.println("Dropping");
-                    Thread.sleep(15);
-                    continue;
-                }
-
-                byte[] opcodes = TFTPPacketry.getOpcode(dataBuffer);
-                //TODO: Handle error codes appropriately
-                if(!Arrays.equals(opcodes, Codes.OPCODE_DATA)) {
-                    continue;
-                }
-
-                TFTPPacketry.DataPacket dataPacket = TFTPPacketry.DataPacket.bytesToPacket(dataBuffer);
-                int blockNumber = Codes.twoBytesToInt(dataPacket.blockNumber);
-
-                if(blockNumber == 20 && !dropOne) {
-                    dropOne = true;
-                    Thread.sleep(15);
-                    continue;
-                }
-
-                System.out.println("Received block number " + blockNumber);
-                if(!blockByteMap.containsKey(blockNumber)) {
-                    lastFrameReceived = blockNumber;
-                    blockByteMap.put(blockNumber, dataPacket.data);
-                    largestAcceptableFrame = lastFrameReceived + receiveWindowSize;
-                } else {
-                    System.out.println("Duplicated packet, discarding.  Block #" + blockNumber);
-                }
-
-                if(dataPacket.data.length < MAX_DATA_SIZE) finished = true;
-
-                TFTPPacketry.AckPacket dataAck = new TFTPPacketry.AckPacket(dataPacket.blockNumber);
-                ByteBuffer dataAckBuffer = dataAck.packetToBytes();
-                client.send(dataAckBuffer, serverAddress);
-            }
-
-            File receivedFile = new File("/tmp/homestarreceived.jpg");
-            receivedFile.createNewFile();
-
-            for(int i = 1; i <= blockByteMap.size(); i++) {
-                try(FileOutputStream outputStream = new FileOutputStream(receivedFile, true)) {
-                    outputStream.write(blockByteMap.get(i));
-                }
-            }
+            Receiver.receive(receiveWindowSize, client, serverAddress);
 
             System.out.println("Finished.");
 

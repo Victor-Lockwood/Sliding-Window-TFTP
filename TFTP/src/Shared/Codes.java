@@ -9,6 +9,10 @@ import java.nio.ByteOrder;
  * Options will be required for drop simulation and key exchange.
  */
 public class Codes {
+    public static int MAX_DATA_SIZE = 512;
+
+    //4 is header overhead
+    public static int MAX_PACKET_SIZE = MAX_DATA_SIZE + 4;
 
     //*** OPCODES ***
 
