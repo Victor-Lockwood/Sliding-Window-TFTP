@@ -1,5 +1,7 @@
 package Shared;
 
+import java.nio.Buffer;
+import java.nio.ByteBuffer;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class XorHandler {
@@ -7,6 +9,8 @@ public class XorHandler {
     private static long Key = -1;
 
     private static long MyInitialKeyHalf = -1;
+
+    private static ByteBuffer keyBuffer;
 
     /**
      * Get the current value of this side's initial half of the key.
@@ -36,6 +40,9 @@ public class XorHandler {
      */
     public static long initializeXorKey(long receivedKey) {
         Key = receivedKey ^ MyInitialKeyHalf;
+
+        keyBuffer = ByteBuffer.allocate(Long.BYTES);
+        keyBuffer.putLong(Key);
         return Key;
     }
 
@@ -47,5 +54,8 @@ public class XorHandler {
         Key ^=  Key << 13;
         Key ^= Key >>> 7;
         Key ^= Key << 17;
+
+        keyBuffer = ByteBuffer.allocate(Long.BYTES);
+        keyBuffer.putLong(Key);
     }
 }

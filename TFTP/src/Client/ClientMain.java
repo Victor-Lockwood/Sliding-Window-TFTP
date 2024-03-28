@@ -17,13 +17,31 @@ public class ClientMain {
 
     public static void main(String[] args) throws InterruptedException {
 
-        try {
-            //TODO: Make these command line arguments
-            int receiveWindowSize = 10;
-            Boolean drop = false;
-            String filename = "homestar.jpg";
-            boolean isReadRequest = false;
+        String filename = "homestar.jpg";
+        boolean isReadRequest = false;
+        int receiveWindowSize = 10;
+        boolean drop = false;
 
+        if(args.length > 0) {
+            Host = args[0];
+
+            if(args.length > 1) {
+                filename = args[1];
+            }
+            if(args.length > 2) {
+                isReadRequest = Boolean.parseBoolean(args[2]);
+            }
+
+            if(args.length > 3) {
+                receiveWindowSize = Integer.parseInt(args[3]);
+            }
+
+            if(args.length > 4) {
+                drop = Boolean.parseBoolean(args[4]);
+            }
+        }
+
+        try {
             Selector selector = Selector.open();
             DatagramChannel client = DatagramChannel.open();
             client.bind(null);
