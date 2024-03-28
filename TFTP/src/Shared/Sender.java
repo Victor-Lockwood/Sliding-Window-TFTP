@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class Sender {
 
-    public static void startSend(TFTPPacketry.ReadWritePacket receivedPacket, Selector selector, DatagramChannel server, SocketAddress remote, ByteBuffer buffer, int sendWindowSize) throws IOException {
+    public static void startSend(String filename, Selector selector, DatagramChannel server, SocketAddress remote, ByteBuffer buffer, int sendWindowSize) throws IOException {
         //Receive first ack
         server.receive(buffer);
         selector.selectedKeys().clear();
@@ -19,17 +19,16 @@ public class Sender {
         System.out.println("Got ack, block number: " + Codes.twoBytesToInt(ack.blockNumber));
 
         //Break up the file into our hashmap
-        HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileChunker.fileToHashmap(Codes.MAX_DATA_SIZE, "/tmp/" + receivedPacket.filename);
+        HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileChunker.fileToHashmap(Codes.MAX_DATA_SIZE, "/tmp/" + filename);
 
-        //https://www.javatpoint.com/sliding-window-protocol-in-java
-        int start = 1;
+
         int numberOfBlocks = blockPacketMap.size();
-
         int lowerBound = 0;
         int lastFrameSent = 0;
+
         ConcurrentHashMap<Integer, TFTPPacketry.DataPacket> sentPackets = new ConcurrentHashMap<>();
 
-        while(lowerBound <= numberOfBlocks) {
+        while(lowerBound < numberOfBlocks) {
 
             //can send so long as lastFrameSent - lastAcknowledgmentReceived is less than or equal to the window size
 
@@ -73,7 +72,6 @@ public class Sender {
                 }
 
                 lowerBound = nextStart;
-                //System.out.println("\nNew lower bound: " + lowerBound + "\n");
             } else {
                 //Check on that next guy.  If we haven't heard from him in a while,
                 //resend him

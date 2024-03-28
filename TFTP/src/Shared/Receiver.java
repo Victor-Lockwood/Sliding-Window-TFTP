@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
+import java.nio.channels.Selector;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -14,7 +15,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class Receiver {
 
-    public static void receive(int receiveWindowSize, DatagramChannel client, SocketAddress serverAddress) throws IOException, InterruptedException {
+    public static void receive(int receiveWindowSize, DatagramChannel client, SocketAddress serverAddress, Selector selector) throws IOException, InterruptedException {
         HashMap<Integer, byte[]> blockByteMap = new HashMap<>();
         boolean finished = false;
         boolean dropOne = false;
@@ -24,6 +25,7 @@ public class Receiver {
 
         while(!finished) {
             ByteBuffer dataBuffer = ByteBuffer.allocate(Codes.MAX_PACKET_SIZE);
+            selector.select();
             client.receive(dataBuffer);
             dataBuffer.flip();
 

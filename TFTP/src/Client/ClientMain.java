@@ -1,13 +1,13 @@
 package Client;
-import Shared.Codes;
-import Shared.Receiver;
-import Shared.TFTPPacketry;
-import Shared.XorHandler;
+import Shared.*;
+
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
+import java.nio.channels.SelectionKey;
+import java.nio.channels.Selector;
 import java.util.Arrays;
 
 public class ClientMain {
@@ -18,23 +18,35 @@ public class ClientMain {
     public static void main(String[] args) throws InterruptedException {
 
         try {
+            //TODO: Make these command line arguments
             int receiveWindowSize = 10;
-            DatagramChannel client = DatagramChannel.open();
-            InetSocketAddress initialAddress = new InetSocketAddress(Host, Port);
+            String filename = "homestar.jpg";
+            boolean isReadRequest = false;
 
+            Selector selector = Selector.open();
+            DatagramChannel client = DatagramChannel.open();
             client.bind(null);
+            client.configureBlocking(false);
+            client.register(selector, SelectionKey.OP_READ);
+            InetSocketAddress initialAddress = new InetSocketAddress(Host, Port);
 
             //Set the initial key half on this side
             long initialKeyHalf = XorHandler.setInitialClientKeyHalf();
             System.out.println("Initial key half: " + initialKeyHalf);
 
             //Create, package and send ORRQ
-            TFTPPacketry.ReadWritePacket readRequest = new TFTPPacketry.ReadWritePacket(Codes.OPCODE_RRQ, "homestar.jpg", initialKeyHalf, new byte[]{ (byte)0, (byte) 1}, Codes.intToTwoBytes(receiveWindowSize));
+            byte[] packetOpcode = Codes.OPCODE_RRQ;
+            if(!isReadRequest) {
+                packetOpcode = Codes.OPCODE_WRQ;
+            }
+
+            TFTPPacketry.ReadWritePacket readRequest = new TFTPPacketry.ReadWritePacket(packetOpcode, filename, initialKeyHalf, new byte[]{ (byte)0, (byte) 1}, Codes.intToTwoBytes(receiveWindowSize));
             ByteBuffer buffer = readRequest.packetToBytes();
             client.send(buffer, initialAddress);
 
             //Get the OACK
             buffer = ByteBuffer.allocate(Codes.MAX_PACKET_SIZE);
+            selector.select();
             SocketAddress serverAddress = client.receive(buffer);
 
             byte[] opcode = TFTPPacketry.getOpcode(buffer);
@@ -47,16 +59,17 @@ public class ClientMain {
             TFTPPacketry.OAckPacket oack = TFTPPacketry.OAckPacket.bytesToPacket(buffer);
             long generatedKey = XorHandler.initializeXorKey(oack.keyHalf);
 
-            System.out.println("Received key half: " + oack.keyHalf);
-            System.out.println("Generated key: " + generatedKey);
-            System.out.println("Saved key: " + XorHandler.getKey());
-
             //Send ACK
             TFTPPacketry.AckPacket ack = new TFTPPacketry.AckPacket(Codes.intToTwoBytes(0));
             buffer = ack.packetToBytes();
             client.send(buffer, serverAddress);
 
-            Receiver.receive(receiveWindowSize, client, serverAddress);
+            if(isReadRequest) {
+                Receiver.receive(receiveWindowSize, client, serverAddress, selector);
+            } else {
+                Sender.startSend(readRequest.filename, selector, client, serverAddress, buffer, receiveWindowSize);
+            }
+
 
             System.out.println("Finished.");
 

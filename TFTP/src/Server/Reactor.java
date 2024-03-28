@@ -1,9 +1,6 @@
 package Server;
 
-import Shared.Codes;
-import Shared.Sender;
-import Shared.TFTPPacketry;
-import Shared.XorHandler;
+import Shared.*;
 
 import java.io.IOException;
 import java.net.SocketAddress;
@@ -11,36 +8,32 @@ import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
-import java.time.chrono.IsoEra;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Arrays;
 
-public class ReadRequestHandler {
-    public static int MAX_DATA_SIZE = 512;
-
-    //4 is header overhead
-    public static int MAX_PACKET_SIZE = MAX_DATA_SIZE + 4;
+public class Reactor implements Runnable {
 
     final SocketAddress remote;
 
-    public final Selector selector;
-
-    public final DatagramChannel server;
     ByteBuffer buffer;
 
-    public ReadRequestHandler(Selector selector, DatagramChannel server, SocketAddress remote, ByteBuffer buffer) {
-        this.selector = selector;
-        this.server = server;
+    public Reactor(SocketAddress remote, ByteBuffer buffer) {
         this.remote = remote;
         this.buffer = buffer;
     }
 
     public void run() {
         try {
+            Selector selector = Selector.open();
+            DatagramChannel server = DatagramChannel.open();
+            server.bind(null);
+            server.configureBlocking(false);
+            server.register(selector, SelectionKey.OP_READ);
+
             //Convert our bytes into a usable structure, extract the key half and generate the initial key
             TFTPPacketry.ReadWritePacket receivedPacket = TFTPPacketry.ReadWritePacket.bytesToPacket(buffer);
+            byte[] opcode = receivedPacket.opcode;
+            int windowSize = Codes.twoBytesToInt(receivedPacket.windowSize);
+            String fileName = receivedPacket.filename;
 
             long initialKeyHalf = XorHandler.setInitialClientKeyHalf();
             long generatedKey = XorHandler.initializeXorKey(receivedPacket.keyHalf);
@@ -53,7 +46,7 @@ public class ReadRequestHandler {
             server.send(buffer, remote);
 
             //Receive first ACK
-            buffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
+            buffer = ByteBuffer.allocate(Codes.MAX_PACKET_SIZE);
 
             int numKeysOack = 0;
             while (numKeysOack == 0) {
@@ -66,14 +59,21 @@ public class ReadRequestHandler {
                 }
             }
 
-            Sender.startSend(receivedPacket, selector, server, remote, buffer, Codes.twoBytesToInt(receivedPacket.windowSize));
 
-            server.close();
+            if(Arrays.equals(opcode, Codes.OPCODE_RRQ)) {
+                //Read
+                Sender.startSend(fileName, selector, server, remote, buffer, windowSize);
+            } else if(Arrays.equals(opcode, Codes.OPCODE_WRQ)) {
+                //Write
+                Receiver.receive(windowSize, server, remote, selector);
+            }
 
-        } catch (IOException e) {
+        } catch(IOException e) {
             System.err.println("Couldn't get I/O for connection.");
             e.printStackTrace();
             System.exit(-1);
+        } catch (InterruptedException e) {
+            throw new RuntimeException(e);
         }
     }
 }
