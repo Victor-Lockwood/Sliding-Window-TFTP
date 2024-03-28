@@ -10,18 +10,13 @@ import java.nio.channels.Selector;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class Receiver {
 
-    public static void receive(int receiveWindowSize, DatagramChannel client, SocketAddress serverAddress, Selector selector) throws IOException, InterruptedException {
+    public static void receive(String filename, DatagramChannel client, SocketAddress serverAddress, Selector selector, Boolean drop) throws IOException, InterruptedException {
         HashMap<Integer, byte[]> blockByteMap = new HashMap<>();
         boolean finished = false;
-        boolean dropOne = false;
-
-        int largestAcceptableFrame = receiveWindowSize;
-        int lastFrameReceived = 0;
 
         while(!finished) {
             ByteBuffer dataBuffer = ByteBuffer.allocate(Codes.MAX_PACKET_SIZE);
@@ -29,12 +24,13 @@ public class Receiver {
             client.receive(dataBuffer);
             dataBuffer.flip();
 
-            //TODO: Uncomment for drop simulation
-            int luckyDrop = ThreadLocalRandom.current().nextInt(100);
-            if(luckyDrop == 1)  {
-                System.out.println("Dropping");
-                Thread.sleep(15);
-                continue;
+            if(drop) {
+                int luckyDrop = ThreadLocalRandom.current().nextInt(100);
+                if(luckyDrop == 1)  {
+                    System.out.println("Dropping");
+                    Thread.sleep(15);
+                    continue;
+                }
             }
 
             byte[] opcodes = TFTPPacketry.getOpcode(dataBuffer);
@@ -46,17 +42,9 @@ public class Receiver {
             TFTPPacketry.DataPacket dataPacket = TFTPPacketry.DataPacket.bytesToPacket(dataBuffer);
             int blockNumber = Codes.twoBytesToInt(dataPacket.blockNumber);
 
-            if(blockNumber == 20 && !dropOne) {
-                dropOne = true;
-                Thread.sleep(20);
-                continue;
-            }
-
             System.out.println("Received block number " + blockNumber);
             if(!blockByteMap.containsKey(blockNumber)) {
-                lastFrameReceived = blockNumber;
                 blockByteMap.put(blockNumber, dataPacket.data);
-                largestAcceptableFrame = lastFrameReceived + receiveWindowSize;
             } else {
                 System.out.println("Duplicated packet, discarding.  Block #" + blockNumber);
             }
@@ -68,7 +56,7 @@ public class Receiver {
             client.send(dataAckBuffer, serverAddress);
         }
 
-        File receivedFile = new File("/tmp/homestarreceived.jpg");
+        File receivedFile = new File("/tmp/received-" + filename);
 
         if(receivedFile.exists()) {
             System.out.println("Deleting file");

@@ -20,6 +20,7 @@ public class ClientMain {
         try {
             //TODO: Make these command line arguments
             int receiveWindowSize = 10;
+            Boolean drop = false;
             String filename = "homestar.jpg";
             boolean isReadRequest = false;
 
@@ -65,9 +66,9 @@ public class ClientMain {
             client.send(buffer, serverAddress);
 
             if(isReadRequest) {
-                Receiver.receive(receiveWindowSize, client, serverAddress, selector);
+                Receiver.receive(filename, client, serverAddress, selector, drop);
             } else {
-                Sender.startSend(readRequest.filename, selector, client, serverAddress, buffer, receiveWindowSize);
+                Sender.startSend(filename, selector, client, serverAddress, buffer, receiveWindowSize);
             }
 
 

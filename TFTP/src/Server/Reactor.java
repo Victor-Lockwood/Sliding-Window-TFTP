@@ -33,7 +33,9 @@ public class Reactor implements Runnable {
             TFTPPacketry.ReadWritePacket receivedPacket = TFTPPacketry.ReadWritePacket.bytesToPacket(buffer);
             byte[] opcode = receivedPacket.opcode;
             int windowSize = Codes.twoBytesToInt(receivedPacket.windowSize);
-            String fileName = receivedPacket.filename;
+            String filename = receivedPacket.filename;
+
+            boolean drop = Arrays.equals(receivedPacket.isDrop, new byte[]{(byte) 0, (byte) 1});
 
             long initialKeyHalf = XorHandler.setInitialClientKeyHalf();
             long generatedKey = XorHandler.initializeXorKey(receivedPacket.keyHalf);
@@ -62,10 +64,10 @@ public class Reactor implements Runnable {
 
             if(Arrays.equals(opcode, Codes.OPCODE_RRQ)) {
                 //Read
-                Sender.startSend(fileName, selector, server, remote, buffer, windowSize);
+                Sender.startSend(filename, selector, server, remote, buffer, windowSize);
             } else if(Arrays.equals(opcode, Codes.OPCODE_WRQ)) {
                 //Write
-                Receiver.receive(windowSize, server, remote, selector);
+                Receiver.receive(filename, server, remote, selector, drop);
             }
 
         } catch(IOException e) {
