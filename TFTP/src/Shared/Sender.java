@@ -43,7 +43,7 @@ public class Sender {
 
                 lastFrameSent = nextBlockNum;
 
-                System.out.println("Sent " + nextBlockNum);
+                //System.out.println("Sent " + nextBlockNum);
             }
 
             //Receive an ack
@@ -85,7 +85,7 @@ public class Sender {
                 if(elapsed > Timeout.RTO) {
                     //System.out.println("Elapsed: " + elapsed);
                     int block = Codes.twoBytesToInt(sus.blockNumber);
-                    //System.out.println("Retransmitting block number " + block);
+                    System.out.println("Retransmitting block number " + block);
                     TFTPPacketry.DataPacket packetToSend = blockPacketMap.get(block);
                     server.send(packetToSend.packetToBytes(), remote);
                     packetToSend.timeSent = System.currentTimeMillis();

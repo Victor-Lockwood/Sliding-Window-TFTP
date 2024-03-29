@@ -46,7 +46,7 @@ public class Reactor implements Runnable {
             if(Arrays.equals(opcode, Codes.OPCODE_RRQ)) {
                 //Read
                 //Break up the file into our hashmap
-                HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileHandler.fileToHashmap(Codes.MAX_DATA_SIZE, "/tmp/" + filename);
+                HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileHandler.fileToHashmap(Codes.MAX_DATA_SIZE, filename);
                 sendOackAndGetFirstAck(initialKeyHalf, receivedPacket, server, selector);
                 Sender.startSend(filename, selector, server, remote, buffer, windowSize, blockPacketMap);
 

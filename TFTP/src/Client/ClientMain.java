@@ -42,6 +42,12 @@ public class ClientMain {
             }
         }
 
+        System.out.println( "TFTP client started with options:" +
+                            "\nFilename: " + filename +
+                            "\nRead request: " + isReadRequest +
+                            "\nWindow size: " + receiveWindowSize +
+                            "\nSimulated drops: " + drop + "\n");
+
         try {
             Selector selector = Selector.open();
             DatagramChannel client = DatagramChannel.open();
@@ -94,7 +100,7 @@ public class ClientMain {
                 //Send ACK
                 buffer = sendFirstAck(client, serverAddress);
 
-                HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileHandler.fileToHashmap(Codes.MAX_DATA_SIZE, "/tmp/" + filename);
+                HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileHandler.fileToHashmap(Codes.MAX_DATA_SIZE, filename);
                 Sender.startSend(filename, selector, client, serverAddress, buffer, receiveWindowSize, blockPacketMap);
 
                 System.out.println("File sent.");

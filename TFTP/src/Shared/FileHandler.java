@@ -15,7 +15,7 @@ public class FileHandler {
      */
     public static HashMap<Integer, TFTPPacketry.DataPacket> fileToHashmap(int maxDataSize, String fileName) throws IOException, FileNotFoundException {
         //Load in our file
-        File file = new File(fileName);
+        File file = new File("/tmp/" + fileName);
         FileInputStream fileStream = new FileInputStream(file);
 
         HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = new HashMap<>();

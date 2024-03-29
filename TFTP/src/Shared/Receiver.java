@@ -16,9 +16,11 @@ public class Receiver {
 
     public static HashMap<Integer, byte[]> receive(String filename, DatagramChannel client, SocketAddress serverAddress, Selector selector, Boolean drop) throws IOException, InterruptedException {
         HashMap<Integer, byte[]> blockByteMap = new HashMap<>();
-        boolean finished = false;
 
-        while(!finished) {
+        int lowerBound = 0;
+        int finalFrame = -1;
+
+        while(lowerBound != finalFrame) {
             ByteBuffer dataBuffer = ByteBuffer.allocate(Codes.MAX_PACKET_SIZE);
             selector.select();
             client.receive(dataBuffer);
@@ -45,11 +47,21 @@ public class Receiver {
             //System.out.println("Received block number " + blockNumber);
             if(!blockByteMap.containsKey(blockNumber)) {
                 blockByteMap.put(blockNumber, dataPacket.data);
-            } else {
-                //System.out.println("Duplicated packet, discarding.  Block #" + blockNumber);
             }
 
-            if(dataPacket.data.length < Codes.MAX_DATA_SIZE) finished = true;
+            if(blockNumber == lowerBound + 1) {
+                //We got the next ack, check if there were any right after
+                int nextStart = blockNumber;
+                while (blockByteMap.containsKey(nextStart + 1)) {
+                    nextStart++;
+                }
+
+                lowerBound = nextStart;
+            }
+
+            if(dataPacket.data.length < Codes.MAX_DATA_SIZE) {
+                finalFrame = blockNumber;
+            }
 
             TFTPPacketry.AckPacket dataAck = new TFTPPacketry.AckPacket(dataPacket.blockNumber);
             ByteBuffer dataAckBuffer = dataAck.packetToBytes();
