@@ -9,6 +9,7 @@ import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.util.Arrays;
+import java.util.HashMap;
 
 public class ClientMain {
 
@@ -19,7 +20,7 @@ public class ClientMain {
 
         String filename = "homestar.jpg";
         boolean isReadRequest = false;
-        int receiveWindowSize = 10;
+        int receiveWindowSize = 15;
         boolean drop = false;
 
         if(args.length > 0) {
@@ -78,15 +79,17 @@ public class ClientMain {
             TFTPPacketry.OAckPacket oack = TFTPPacketry.OAckPacket.bytesToPacket(buffer);
             long generatedKey = XorHandler.initializeXorKey(oack.keyHalf);
 
-            //Send ACK
-            TFTPPacketry.AckPacket ack = new TFTPPacketry.AckPacket(Codes.intToTwoBytes(0));
-            buffer = ack.packetToBytes();
-            client.send(buffer, serverAddress);
-
             if(isReadRequest) {
+                //Send ACK
+                buffer = sendFirstAck(client, serverAddress);
+
                 Receiver.receive(filename, client, serverAddress, selector, drop);
             } else {
-                Sender.startSend(filename, selector, client, serverAddress, buffer, receiveWindowSize);
+                //Send ACK
+                buffer = sendFirstAck(client, serverAddress);
+
+                HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileChunker.fileToHashmap(Codes.MAX_DATA_SIZE, "/tmp/" + filename);
+                Sender.startSend(filename, selector, client, serverAddress, buffer, receiveWindowSize, blockPacketMap);
             }
 
 
@@ -97,5 +100,13 @@ public class ClientMain {
             e.printStackTrace();
             System.exit(1);
         }
+    }
+
+    private static ByteBuffer sendFirstAck(DatagramChannel client, SocketAddress serverAddress) throws IOException {
+        ByteBuffer buffer;
+        TFTPPacketry.AckPacket ack = new TFTPPacketry.AckPacket(Codes.intToTwoBytes(0));
+        buffer = ack.packetToBytes();
+        client.send(buffer, serverAddress);
+        return buffer;
     }
 }

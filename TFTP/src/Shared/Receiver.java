@@ -34,7 +34,7 @@ public class Receiver {
             }
 
             byte[] opcodes = TFTPPacketry.getOpcode(dataBuffer);
-            //TODO: Handle error codes appropriately
+
             if(!Arrays.equals(opcodes, Codes.OPCODE_DATA)) {
                 continue;
             }
@@ -67,7 +67,8 @@ public class Receiver {
         try(FileOutputStream outputStream = new FileOutputStream(receivedFile, true)) {
             for (Map.Entry<Integer, byte[]> entry : blockByteMap.entrySet()) {
                 byte[] packet = entry.getValue();
-                outputStream.write(packet);
+                byte[] decodedBytes = XorHandler.encodeDecodeBytes(packet);
+                outputStream.write(decodedBytes);
             }
         }
     }

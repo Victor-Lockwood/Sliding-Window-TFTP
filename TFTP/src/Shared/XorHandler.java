@@ -2,6 +2,7 @@ package Shared;
 
 import java.nio.Buffer;
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class XorHandler {
@@ -11,6 +12,10 @@ public class XorHandler {
     private static long MyInitialKeyHalf = -1;
 
     private static ByteBuffer keyBuffer;
+
+    private static int counter = 0;
+
+    private static final int KEY_ROTATION_MARKER = 64;
 
     /**
      * Get the current value of this side's initial half of the key.
@@ -43,6 +48,7 @@ public class XorHandler {
 
         keyBuffer = ByteBuffer.allocate(Long.BYTES);
         keyBuffer.putLong(Key);
+        keyBuffer.rewind();
         return Key;
     }
 
@@ -57,5 +63,27 @@ public class XorHandler {
 
         keyBuffer = ByteBuffer.allocate(Long.BYTES);
         keyBuffer.putLong(Key);
+        keyBuffer.rewind();
+    }
+
+    public static byte[] encodeDecodeBytes(byte[] dataToEncode) {
+        byte[] encodedBytes = Arrays.copyOf(dataToEncode, dataToEncode.length);
+
+
+        for(int i = 0; i < encodedBytes.length; i++) {
+            byte currentByte = keyBuffer.get();
+            encodedBytes[i] ^= currentByte;
+
+            counter++;
+
+            if(counter == KEY_ROTATION_MARKER) {
+                xorShift();
+            } else if(keyBuffer.position() == keyBuffer.limit()) {
+                keyBuffer.rewind();
+            }
+
+        }
+
+        return encodedBytes;
     }
 }

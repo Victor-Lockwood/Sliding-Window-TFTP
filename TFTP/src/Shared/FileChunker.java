@@ -20,7 +20,6 @@ public class FileChunker {
     public static HashMap<Integer, TFTPPacketry.DataPacket> fileToHashmap(int maxDataSize, String fileName) throws IOException, FileNotFoundException {
         //Load in our file
         File file = new File(fileName);
-        long fileSize = file.length();
         FileInputStream fileStream = new FileInputStream(file);
 
         HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = new HashMap<>();
@@ -31,7 +30,7 @@ public class FileChunker {
         while (fileStream.available() != 0) {
             TFTPPacketry.DataPacket packet;
 
-            byte chunkBytes[];
+            byte[] chunkBytes;
             if (fileStream.available() > maxDataSize) {
                 chunkBytes = new byte[maxDataSize];
             } else {
@@ -40,7 +39,9 @@ public class FileChunker {
 
             fileStream.read(chunkBytes);
             numLastBytes = chunkBytes.length;
-            packet = new TFTPPacketry.DataPacket(Codes.intToTwoBytes(block), chunkBytes);
+
+            byte[] encodedBytes = XorHandler.encodeDecodeBytes(chunkBytes);
+            packet = new TFTPPacketry.DataPacket(Codes.intToTwoBytes(block), encodedBytes);
 
             blockPacketMap.put(block, packet);
             block++;

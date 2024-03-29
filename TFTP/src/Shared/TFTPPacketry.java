@@ -390,25 +390,4 @@ public class TFTPPacketry {
         }
         return cursor;
     }
-
-
-    //TODO: Get rid of this when you're done testing stuff.
-//    public static void main(String[] args) {
-//
-////        ReadWritePacket packet = new ReadWritePacket(Codes.OPCODE_RRQ, "homestar.jpg", 100);
-////        ByteBuffer buffer = packet.packetToBytes();
-////
-////        ReadWritePacket returnedPacket = ReadWritePacket.bytesToPacket(buffer);
-//
-////        byte[] conversion = Codes.intToTwoBytes(15);
-////        int num = Codes.twoBytesToInt(conversion);
-//
-//        DataPacket packet = new DataPacket(Codes.intToTwoBytes(100), new byte[]{(byte) 0x0, (byte) 0x1, (byte) 0x2});
-//        ByteBuffer buffer = ByteBuffer.allocate(512);
-//        buffer.put(packet.packetToBytes());
-//        buffer.flip();
-//        DataPacket returned = DataPacket.bytesToPacket(buffer);
-//
-//        System.out.println("[[FREE KR0MER!!]]");
-//    }
 }

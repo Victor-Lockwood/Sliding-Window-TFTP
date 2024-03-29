@@ -9,6 +9,7 @@ import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectionKey;
 import java.nio.channels.Selector;
 import java.util.Arrays;
+import java.util.HashMap;
 
 public class Reactor implements Runnable {
 
@@ -41,32 +42,16 @@ public class Reactor implements Runnable {
             long generatedKey = XorHandler.initializeXorKey(receivedPacket.keyHalf);
             System.out.println("Generated key: " + generatedKey);
 
-            //Build and send the OACK
-            TFTPPacketry.OAckPacket oackPacket = new TFTPPacketry.OAckPacket(initialKeyHalf, receivedPacket.isDrop, receivedPacket.windowSize);
-            buffer = oackPacket.packetToBytes();
-
-            server.send(buffer, remote);
-
-            //Receive first ACK
-            buffer = ByteBuffer.allocate(Codes.MAX_PACKET_SIZE);
-
-            int numKeysOack = 0;
-            while (numKeysOack == 0) {
-                numKeysOack = selector.select(100);
-
-                //Timed out, retransmit OACK
-                if(numKeysOack == 0) {
-                    buffer.rewind();
-                    server.send(buffer, remote);
-                }
-            }
-
 
             if(Arrays.equals(opcode, Codes.OPCODE_RRQ)) {
                 //Read
-                Sender.startSend(filename, selector, server, remote, buffer, windowSize);
+                //Break up the file into our hashmap
+                HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileChunker.fileToHashmap(Codes.MAX_DATA_SIZE, "/tmp/" + filename);
+                sendOackAndGetFirstAck(initialKeyHalf, receivedPacket, server, selector);
+                Sender.startSend(filename, selector, server, remote, buffer, windowSize, blockPacketMap);
             } else if(Arrays.equals(opcode, Codes.OPCODE_WRQ)) {
                 //Write
+                sendOackAndGetFirstAck(initialKeyHalf, receivedPacket, server, selector);
                 Receiver.receive(filename, server, remote, selector, drop);
             }
 
@@ -76,6 +61,28 @@ public class Reactor implements Runnable {
             System.exit(-1);
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
+        }
+    }
+
+    private void sendOackAndGetFirstAck(long initialKeyHalf, TFTPPacketry.ReadWritePacket receivedPacket, DatagramChannel server, Selector selector) throws IOException {
+        //Build and send the OACK
+        TFTPPacketry.OAckPacket oackPacket = new TFTPPacketry.OAckPacket(initialKeyHalf, receivedPacket.isDrop, receivedPacket.windowSize);
+        buffer = oackPacket.packetToBytes();
+
+        server.send(buffer, remote);
+
+        //Receive first ACK
+        buffer = ByteBuffer.allocate(Codes.MAX_PACKET_SIZE);
+
+        int numKeysOack = 0;
+        while (numKeysOack == 0) {
+            numKeysOack = selector.select(100);
+
+            //Timed out, retransmit OACK
+            if(numKeysOack == 0) {
+                buffer.rewind();
+                server.send(buffer, remote);
+            }
         }
     }
 }

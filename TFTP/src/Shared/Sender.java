@@ -10,16 +10,13 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class Sender {
 
-    public static void startSend(String filename, Selector selector, DatagramChannel server, SocketAddress remote, ByteBuffer buffer, int sendWindowSize) throws IOException {
+    public static void startSend(String filename, Selector selector, DatagramChannel server, SocketAddress remote, ByteBuffer buffer, int sendWindowSize, HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap) throws IOException {
         //Receive first ack
         server.receive(buffer);
         selector.selectedKeys().clear();
 
         TFTPPacketry.AckPacket ack = TFTPPacketry.AckPacket.bytesToPacket(buffer);
         System.out.println("Got ack, block number: " + Codes.twoBytesToInt(ack.blockNumber));
-
-        //Break up the file into our hashmap
-        HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileChunker.fileToHashmap(Codes.MAX_DATA_SIZE, "/tmp/" + filename);
 
 
         int numberOfBlocks = blockPacketMap.size();
