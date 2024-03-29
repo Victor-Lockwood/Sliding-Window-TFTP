@@ -54,6 +54,8 @@ public class Receiver {
             TFTPPacketry.AckPacket dataAck = new TFTPPacketry.AckPacket(dataPacket.blockNumber);
             ByteBuffer dataAckBuffer = dataAck.packetToBytes();
             client.send(dataAckBuffer, serverAddress);
+
+            System.out.println("Sent ack for " + blockNumber);
         }
 
         File receivedFile = new File("/tmp/received-" + filename);

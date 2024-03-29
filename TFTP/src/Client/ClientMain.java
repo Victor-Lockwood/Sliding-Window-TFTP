@@ -19,9 +19,9 @@ public class ClientMain {
     public static void main(String[] args) throws InterruptedException {
 
         String filename = "homestar.jpg";
-        boolean isReadRequest = false;
+        boolean isReadRequest = true;
         int receiveWindowSize = 15;
-        boolean drop = false;
+        boolean drop = true;
 
         if(args.length > 0) {
             Host = args[0];

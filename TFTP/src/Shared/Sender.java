@@ -49,16 +49,23 @@ public class Sender {
             //Receive an ack
             ByteBuffer receivedAckBuffer = ByteBuffer.allocate(Codes.MAX_PACKET_SIZE);
 
-            selector.select();
+            int numKeys = selector.select((int) Timeout.RTO);
             int receivedBlockNumber = 0;
 
-            server.receive(receivedAckBuffer);
-            TFTPPacketry.AckPacket receivedAck = TFTPPacketry.AckPacket.bytesToPacket(receivedAckBuffer);
-            receivedBlockNumber = Codes.twoBytesToInt(receivedAck.blockNumber);
+            if(numKeys > 0) {
+                server.receive(receivedAckBuffer);
+                TFTPPacketry.AckPacket receivedAck = TFTPPacketry.AckPacket.bytesToPacket(receivedAckBuffer);
+                receivedBlockNumber = Codes.twoBytesToInt(receivedAck.blockNumber);
 
-            TFTPPacketry.DataPacket ackedDataPacket = sentPackets.get(receivedBlockNumber);
-            ackedDataPacket.isAcked = true;
-            System.out.println("Got ack, block number: " + receivedBlockNumber);
+                TFTPPacketry.DataPacket ackedDataPacket = sentPackets.get(receivedBlockNumber);
+                long RTT = System.currentTimeMillis() - ackedDataPacket.timeSent;
+                Timeout.updateTimeout((double) RTT);
+                ackedDataPacket.isAcked = true;
+                System.out.println("Got ack, block number: " + receivedBlockNumber);
+                selector.selectedKeys().clear();
+            } else {
+                System.out.println("No keys.");
+            }
 
             //Slide the window
             if(receivedBlockNumber == lowerBound + 1) {
@@ -73,11 +80,11 @@ public class Sender {
                 //Check on that next guy.  If we haven't heard from him in a while,
                 //resend him
                 TFTPPacketry.DataPacket sus = sentPackets.get(lowerBound + 1);
-                //System.out.println("Sus packet: " + (lowerBound + 1));
+
                 if(sus == null) continue;
                 long elapsed = System.currentTimeMillis() - sus.timeSent;
 
-                if(elapsed >= 10) {
+                if(elapsed > Timeout.RTO) {
                     System.out.println("Elapsed: " + elapsed);
                     int block = Codes.twoBytesToInt(sus.blockNumber);
                     System.out.println("Retransmitting block number " + block);
