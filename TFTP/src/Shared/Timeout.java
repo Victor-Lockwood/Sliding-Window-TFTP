@@ -27,7 +27,7 @@ public class Timeout {
 
         RTO = SRTT + Math.max(K * RTTVAR, G);
 
-        System.out.println("RTO: " + RTO);
+        //System.out.println("RTO: " + RTO);
         return RTO;
     }
 

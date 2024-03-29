@@ -16,7 +16,7 @@ public class Sender {
         selector.selectedKeys().clear();
 
         TFTPPacketry.AckPacket ack = TFTPPacketry.AckPacket.bytesToPacket(buffer);
-        System.out.println("Got ack, block number: " + Codes.twoBytesToInt(ack.blockNumber));
+        //System.out.println("Got ack, block number: " + Codes.twoBytesToInt(ack.blockNumber));
 
 
         int numberOfBlocks = blockPacketMap.size();
@@ -61,10 +61,8 @@ public class Sender {
                 long RTT = System.currentTimeMillis() - ackedDataPacket.timeSent;
                 Timeout.updateTimeout((double) RTT);
                 ackedDataPacket.isAcked = true;
-                System.out.println("Got ack, block number: " + receivedBlockNumber);
+                //System.out.println("Got ack, block number: " + receivedBlockNumber);
                 selector.selectedKeys().clear();
-            } else {
-                System.out.println("No keys.");
             }
 
             //Slide the window
@@ -85,9 +83,9 @@ public class Sender {
                 long elapsed = System.currentTimeMillis() - sus.timeSent;
 
                 if(elapsed > Timeout.RTO) {
-                    System.out.println("Elapsed: " + elapsed);
+                    //System.out.println("Elapsed: " + elapsed);
                     int block = Codes.twoBytesToInt(sus.blockNumber);
-                    System.out.println("Retransmitting block number " + block);
+                    //System.out.println("Retransmitting block number " + block);
                     TFTPPacketry.DataPacket packetToSend = blockPacketMap.get(block);
                     server.send(packetToSend.packetToBytes(), remote);
                     packetToSend.timeSent = System.currentTimeMillis();

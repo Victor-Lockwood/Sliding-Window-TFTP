@@ -40,7 +40,7 @@ public class Reactor implements Runnable {
 
             long initialKeyHalf = XorHandler.setInitialClientKeyHalf();
             long generatedKey = XorHandler.initializeXorKey(receivedPacket.keyHalf);
-            System.out.println("Generated key: " + generatedKey);
+            //System.out.println("Generated key: " + generatedKey);
 
 
             if(Arrays.equals(opcode, Codes.OPCODE_RRQ)) {

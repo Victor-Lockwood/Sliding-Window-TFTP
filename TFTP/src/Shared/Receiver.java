@@ -27,7 +27,7 @@ public class Receiver {
             if(drop) {
                 int luckyDrop = ThreadLocalRandom.current().nextInt(100);
                 if(luckyDrop == 1)  {
-                    System.out.println("Dropping");
+                    //System.out.println("Dropping");
                     Thread.sleep(15);
                     continue;
                 }
@@ -42,11 +42,11 @@ public class Receiver {
             TFTPPacketry.DataPacket dataPacket = TFTPPacketry.DataPacket.bytesToPacket(dataBuffer);
             int blockNumber = Codes.twoBytesToInt(dataPacket.blockNumber);
 
-            System.out.println("Received block number " + blockNumber);
+            //System.out.println("Received block number " + blockNumber);
             if(!blockByteMap.containsKey(blockNumber)) {
                 blockByteMap.put(blockNumber, dataPacket.data);
             } else {
-                System.out.println("Duplicated packet, discarding.  Block #" + blockNumber);
+                //System.out.println("Duplicated packet, discarding.  Block #" + blockNumber);
             }
 
             if(dataPacket.data.length < Codes.MAX_DATA_SIZE) finished = true;
@@ -55,7 +55,7 @@ public class Receiver {
             ByteBuffer dataAckBuffer = dataAck.packetToBytes();
             client.send(dataAckBuffer, serverAddress);
 
-            System.out.println("Sent ack for " + blockNumber);
+            //System.out.println("Sent ack for " + blockNumber);
         }
 
         return blockByteMap;

@@ -58,7 +58,7 @@ public class FileHandler {
         File receivedFile = new File(savedName);
 
         if(receivedFile.exists()) {
-            System.out.println("Deleting file");
+            //System.out.println("Deleting file");
             receivedFile.delete();
         }
         receivedFile.createNewFile();

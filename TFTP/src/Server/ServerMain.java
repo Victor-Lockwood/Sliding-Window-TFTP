@@ -7,7 +7,6 @@ import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 
 public class ServerMain {
-    public static String Host = "127.0.0.1";
     public static int Port = 26900;
 
     public static int MAX_DATA_SIZE = 512;
@@ -21,7 +20,7 @@ public class ServerMain {
 
             //Start it all up
             DatagramChannel server = DatagramChannel.open();
-            InetSocketAddress iAdd = new InetSocketAddress(Host, Port);
+            InetSocketAddress iAdd = new InetSocketAddress(Port);
             server.bind(iAdd);
 
             System.out.println("Server started: " + iAdd);
