@@ -19,7 +19,7 @@ public class ClientMain {
     public static void main(String[] args) throws InterruptedException {
 
         String filename = "homestar.jpg";
-        boolean isReadRequest = true;
+        boolean isReadRequest = false;
         int receiveWindowSize = 15;
         boolean drop = true;
 
@@ -83,17 +83,22 @@ public class ClientMain {
                 //Send ACK
                 buffer = sendFirstAck(client, serverAddress);
 
-                Receiver.receive(filename, client, serverAddress, selector, drop);
+                long start = System.nanoTime();
+                HashMap<Integer, byte[]> blockByteMap = Receiver.receive(filename, client, serverAddress, selector, drop);
+                long elapsed = System.nanoTime() - start;
+
+                FileHandler.processReceivedData(blockByteMap, filename);
+
+                System.out.println("Finished.  Time elapsed: " + elapsed + " ns");
             } else {
                 //Send ACK
                 buffer = sendFirstAck(client, serverAddress);
 
-                HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileChunker.fileToHashmap(Codes.MAX_DATA_SIZE, "/tmp/" + filename);
+                HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileHandler.fileToHashmap(Codes.MAX_DATA_SIZE, "/tmp/" + filename);
                 Sender.startSend(filename, selector, client, serverAddress, buffer, receiveWindowSize, blockPacketMap);
+
+                System.out.println("File sent.");
             }
-
-
-            System.out.println("Finished.");
 
         } catch (IOException e) {
             System.err.println("Couldn't get I/O for connection.");

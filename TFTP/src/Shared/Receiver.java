@@ -14,7 +14,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class Receiver {
 
-    public static void receive(String filename, DatagramChannel client, SocketAddress serverAddress, Selector selector, Boolean drop) throws IOException, InterruptedException {
+    public static HashMap<Integer, byte[]> receive(String filename, DatagramChannel client, SocketAddress serverAddress, Selector selector, Boolean drop) throws IOException, InterruptedException {
         HashMap<Integer, byte[]> blockByteMap = new HashMap<>();
         boolean finished = false;
 
@@ -58,20 +58,6 @@ public class Receiver {
             System.out.println("Sent ack for " + blockNumber);
         }
 
-        File receivedFile = new File("/tmp/received-" + filename);
-
-        if(receivedFile.exists()) {
-            System.out.println("Deleting file");
-            receivedFile.delete();
-        }
-        receivedFile.createNewFile();
-
-        try(FileOutputStream outputStream = new FileOutputStream(receivedFile, true)) {
-            for (Map.Entry<Integer, byte[]> entry : blockByteMap.entrySet()) {
-                byte[] packet = entry.getValue();
-                byte[] decodedBytes = XorHandler.encodeDecodeBytes(packet);
-                outputStream.write(decodedBytes);
-            }
-        }
+        return blockByteMap;
     }
 }

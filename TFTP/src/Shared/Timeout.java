@@ -1,5 +1,9 @@
 package Shared;
 
+/**
+ * Created following DL's course notes description of EWMA.  Those aren't publicly available, but you can read up here:
+ * https://www.itl.nist.gov/div898/handbook/pmc/section3/pmc324.htm
+ */
 public class Timeout {
 
     //TIME VALUES ARE IN MILLISECONDS

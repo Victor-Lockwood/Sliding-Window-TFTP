@@ -46,13 +46,21 @@ public class Reactor implements Runnable {
             if(Arrays.equals(opcode, Codes.OPCODE_RRQ)) {
                 //Read
                 //Break up the file into our hashmap
-                HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileChunker.fileToHashmap(Codes.MAX_DATA_SIZE, "/tmp/" + filename);
+                HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = FileHandler.fileToHashmap(Codes.MAX_DATA_SIZE, "/tmp/" + filename);
                 sendOackAndGetFirstAck(initialKeyHalf, receivedPacket, server, selector);
                 Sender.startSend(filename, selector, server, remote, buffer, windowSize, blockPacketMap);
+
+                System.out.println("File sent.");
             } else if(Arrays.equals(opcode, Codes.OPCODE_WRQ)) {
                 //Write
                 sendOackAndGetFirstAck(initialKeyHalf, receivedPacket, server, selector);
-                Receiver.receive(filename, server, remote, selector, drop);
+
+                long start = System.nanoTime();
+                HashMap<Integer, byte[]> blockPacketMap = Receiver.receive(filename, server, remote, selector, drop);
+                long elapsed = System.nanoTime() - start;
+                FileHandler.processReceivedData(blockPacketMap, filename);
+
+                System.out.println("Finished.  Time elapsed: " + elapsed + " ns");
             }
 
         } catch(IOException e) {

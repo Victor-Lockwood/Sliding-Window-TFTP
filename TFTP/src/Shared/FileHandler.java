@@ -1,14 +1,10 @@
 package Shared;
 
-import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileNotFoundException;
-import java.io.IOException;
-import java.nio.ByteBuffer;
+import java.io.*;
 import java.util.HashMap;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
 
-public class FileChunker {
+public class FileHandler {
 
     /**
      * Given a file name, chunk it up into packets and stick the packets in a HashMap with their block numbers as the keys.
@@ -55,5 +51,26 @@ public class FileChunker {
         fileStream.close();
 
         return blockPacketMap;
+    }
+
+    public static void processReceivedData(HashMap<Integer, byte[]> blockByteMap, String filename) throws IOException {
+        String savedName = "/tmp/received-" + filename;
+        File receivedFile = new File(savedName);
+
+        if(receivedFile.exists()) {
+            System.out.println("Deleting file");
+            receivedFile.delete();
+        }
+        receivedFile.createNewFile();
+
+        try(FileOutputStream outputStream = new FileOutputStream(receivedFile, true)) {
+            for (Map.Entry<Integer, byte[]> entry : blockByteMap.entrySet()) {
+                byte[] packet = entry.getValue();
+                byte[] decodedBytes = XorHandler.encodeDecodeBytes(packet);
+                outputStream.write(decodedBytes);
+            }
+        }
+        System.out.println("Result saved to " + savedName);
+        System.out.println("File size: " + receivedFile.length());
     }
 }
