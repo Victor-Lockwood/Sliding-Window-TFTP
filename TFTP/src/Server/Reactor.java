@@ -40,7 +40,7 @@ public class Reactor implements Runnable {
 
             long initialKeyHalf = XorHandler.setInitialClientKeyHalf();
             long generatedKey = XorHandler.initializeXorKey(receivedPacket.keyHalf);
-            //System.out.println("Generated key: " + generatedKey);
+
 
 
             if(Arrays.equals(opcode, Codes.OPCODE_RRQ)) {
@@ -56,7 +56,7 @@ public class Reactor implements Runnable {
                 sendOackAndGetFirstAck(initialKeyHalf, receivedPacket, server, selector);
 
                 long start = System.nanoTime();
-                HashMap<Integer, byte[]> blockPacketMap = Receiver.receive(filename, server, remote, selector, drop);
+                HashMap<Integer, byte[]> blockPacketMap = Receiver.receive(filename, server, remote, selector, drop, windowSize);
                 long elapsed = System.nanoTime() - start;
                 FileHandler.processReceivedData(blockPacketMap, filename);
 

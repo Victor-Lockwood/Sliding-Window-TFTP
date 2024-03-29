@@ -14,6 +14,7 @@ public class FileHandler {
      * @throws IOException
      */
     public static HashMap<Integer, TFTPPacketry.DataPacket> fileToHashmap(int maxDataSize, String fileName) throws IOException, FileNotFoundException {
+        //TODO: Remove the tmp part
         //Load in our file
         File file = new File("/tmp/" + fileName);
         FileInputStream fileStream = new FileInputStream(file);

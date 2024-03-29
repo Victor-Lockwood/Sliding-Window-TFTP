@@ -90,7 +90,7 @@ public class ClientMain {
                 buffer = sendFirstAck(client, serverAddress);
 
                 long start = System.nanoTime();
-                HashMap<Integer, byte[]> blockByteMap = Receiver.receive(filename, client, serverAddress, selector, drop);
+                HashMap<Integer, byte[]> blockByteMap = Receiver.receive(filename, client, serverAddress, selector, drop, receiveWindowSize);
                 long elapsed = System.nanoTime() - start;
 
                 FileHandler.processReceivedData(blockByteMap, filename);

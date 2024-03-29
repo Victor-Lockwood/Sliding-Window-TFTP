@@ -14,13 +14,13 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class Receiver {
 
-    public static HashMap<Integer, byte[]> receive(String filename, DatagramChannel client, SocketAddress serverAddress, Selector selector, Boolean drop) throws IOException, InterruptedException {
+    public static HashMap<Integer, byte[]> receive(String filename, DatagramChannel client, SocketAddress serverAddress, Selector selector, Boolean drop, int windowSize) throws IOException, InterruptedException {
         HashMap<Integer, byte[]> blockByteMap = new HashMap<>();
-
+        boolean gotLast = false;
         int lowerBound = 0;
-        int finalFrame = -1;
+        int largestAcceptableFrame = lowerBound + windowSize;
 
-        while(lowerBound != finalFrame) {
+        while(lowerBound < largestAcceptableFrame) {
             ByteBuffer dataBuffer = ByteBuffer.allocate(Codes.MAX_PACKET_SIZE);
             selector.select();
             client.receive(dataBuffer);
@@ -29,7 +29,6 @@ public class Receiver {
             if(drop) {
                 int luckyDrop = ThreadLocalRandom.current().nextInt(100);
                 if(luckyDrop == 1)  {
-                    //System.out.println("Dropping");
                     Thread.sleep(15);
                     continue;
                 }
@@ -44,7 +43,17 @@ public class Receiver {
             TFTPPacketry.DataPacket dataPacket = TFTPPacketry.DataPacket.bytesToPacket(dataBuffer);
             int blockNumber = Codes.twoBytesToInt(dataPacket.blockNumber);
 
-            //System.out.println("Received block number " + blockNumber);
+//            if(!pseudoDrop && blockNumber == 33) {
+//                pseudoDrop = true;
+//
+//                continue;
+//            }
+
+            //Outside the window
+            if(blockNumber <= lowerBound || blockNumber > largestAcceptableFrame) {
+                continue;
+            }
+
             if(!blockByteMap.containsKey(blockNumber)) {
                 blockByteMap.put(blockNumber, dataPacket.data);
             }
@@ -59,15 +68,18 @@ public class Receiver {
                 lowerBound = nextStart;
             }
 
-            if(dataPacket.data.length < Codes.MAX_DATA_SIZE) {
-                finalFrame = blockNumber;
+            //See if we got our last packet, set the LAF to that frame's block number
+            //Can't quit yet in case of dropped packets that'll get resent
+            if(dataPacket.data.length < Codes.MAX_DATA_SIZE && !gotLast) {
+                largestAcceptableFrame = blockNumber;
+                gotLast = true;
+            } else if(!gotLast) {
+                largestAcceptableFrame = lowerBound + windowSize;
             }
 
             TFTPPacketry.AckPacket dataAck = new TFTPPacketry.AckPacket(dataPacket.blockNumber);
             ByteBuffer dataAckBuffer = dataAck.packetToBytes();
             client.send(dataAckBuffer, serverAddress);
-
-            //System.out.println("Sent ack for " + blockNumber);
         }
 
         return blockByteMap;
