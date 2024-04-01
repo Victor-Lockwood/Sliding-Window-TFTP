@@ -25,14 +25,13 @@ public class ServerMain {
 
             System.out.println("Server started: " + iAdd);
 
-            //Receive our first packet, should be ORRQ or OWRQ
-            ByteBuffer buffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
-
 
             //Call handler to do the rest
             while(!Thread.interrupted()){
                 //Get our handshake
 
+                //Receive our first packet, should be ORRQ or OWRQ
+                ByteBuffer buffer = ByteBuffer.allocate(MAX_PACKET_SIZE);
                 SocketAddress remote = server.receive(buffer);
 
                 buffer.flip();

@@ -83,10 +83,15 @@ public class Sender {
                 long elapsed = System.currentTimeMillis() - sus.timeSent;
 
                 if(elapsed > Timeout.RTO) {
+                    //System.out.println("Retransmit");
+                    //Either client's down or an ack got dropped for the last packet but everything's actually okay
+                    if(sus.timesRetransmitted > 5) return;
+
                     int block = Codes.twoBytesToInt(sus.blockNumber);
                     TFTPPacketry.DataPacket packetToSend = blockPacketMap.get(block);
                     server.send(packetToSend.packetToBytes(), remote);
                     packetToSend.timeSent = System.currentTimeMillis();
+                    packetToSend.timesRetransmitted++;
                 }
             }
 

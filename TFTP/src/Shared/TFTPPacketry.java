@@ -136,6 +136,8 @@ public class TFTPPacketry {
 
         public long timeSent = 0;
 
+        public int timesRetransmitted = 0;
+
         public DataPacket(){}
 
         public DataPacket(byte[] blockNumber, byte[] data) {

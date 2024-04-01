@@ -17,6 +17,7 @@ public class Receiver {
     public static HashMap<Integer, byte[]> receive(String filename, DatagramChannel client, SocketAddress serverAddress, Selector selector, Boolean drop, int windowSize) throws IOException, InterruptedException {
         HashMap<Integer, byte[]> blockByteMap = new HashMap<>();
         boolean gotLast = false;
+        boolean dropped = false;
         int lowerBound = 0;
         int largestAcceptableFrame = lowerBound + windowSize;
 
@@ -29,7 +30,7 @@ public class Receiver {
             if(drop) {
                 int luckyDrop = ThreadLocalRandom.current().nextInt(100);
                 if(luckyDrop == 1)  {
-                    Thread.sleep(15);
+                    dropped = true;
                     continue;
                 }
             }
@@ -43,8 +44,8 @@ public class Receiver {
             TFTPPacketry.DataPacket dataPacket = TFTPPacketry.DataPacket.bytesToPacket(dataBuffer);
             int blockNumber = Codes.twoBytesToInt(dataPacket.blockNumber);
 
-//            if(!pseudoDrop && blockNumber == 33) {
-//                pseudoDrop = true;
+//            if(!dropped && blockNumber == 10) {
+//                dropped = true;
 //
 //                continue;
 //            }

@@ -16,7 +16,7 @@ public class FileHandler {
     public static HashMap<Integer, TFTPPacketry.DataPacket> fileToHashmap(int maxDataSize, String fileName) throws IOException, FileNotFoundException {
         //TODO: Remove the tmp part
         //Load in our file
-        File file = new File("/tmp/" + fileName);
+        File file = new File(fileName);
         FileInputStream fileStream = new FileInputStream(file);
 
         HashMap<Integer, TFTPPacketry.DataPacket> blockPacketMap = new HashMap<>();
@@ -72,6 +72,6 @@ public class FileHandler {
             }
         }
         System.out.println("Result saved to " + savedName);
-        System.out.println("File size: " + receivedFile.length());
+        System.out.println("File size: " + receivedFile.length() + " bytes");
     }
 }
